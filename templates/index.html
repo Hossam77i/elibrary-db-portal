@@ -176,7 +176,7 @@
     .main {
       flex: 1;
       min-width: 0;
-      padding: 22px 26px 260px; /* space for pinned bottom-right SQL dock */
+      padding: 22px 26px 40px;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -328,7 +328,7 @@
       margin-bottom: 12px;
     }
 
-    /* Pinned Bottom-Right SQL Viewer Panel */
+    /* Pinned Bottom-Right SQL Viewer Panel (hidden until user clicks SQL) */
     .sql-dock {
       position: fixed;
       right: 18px;
@@ -341,11 +341,12 @@
       border: 1px solid rgba(96, 165, 250, 0.3);
       border-radius: 12px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.45);
-      display: flex;
+      display: none;
       flex-direction: column;
       overflow: hidden;
       z-index: 50;
     }
+    .sql-dock.open { display: flex; }
     .sql-dock.collapsed { max-height: 40px; }
     .sql-dock-head {
       display: flex;
@@ -474,6 +475,7 @@
       <div class="sql-dock-btns">
         <button class="dock-btn" id="copy-sql-btn">Copy</button>
         <button class="dock-btn" id="toggle-dock-btn">Minimize</button>
+        <button class="dock-btn" id="close-dock-btn">Close</button>
       </div>
     </div>
     <pre id="sql-dock-code">-- Click "SQL" next to any report (or run a report) to view its exact SQL here.</pre>
@@ -508,10 +510,16 @@
       currentSql = sqlText;
       elDockTitle.textContent = `SQL · ${title}`;
       elDockCode.textContent = sqlText;
+      elDock.classList.add("open");
       elDock.classList.remove("collapsed");
       elToggleDock.textContent = "Minimize";
       document.querySelectorAll(".q-sql").forEach(b => b.classList.remove("active"));
       if (activeSqlBtn) activeSqlBtn.classList.add("active");
+    }
+
+    function hideSqlPanel() {
+      elDock.classList.remove("open");
+      document.querySelectorAll(".q-sql").forEach(b => b.classList.remove("active"));
     }
 
     function setActiveRun(btn) {
@@ -549,14 +557,18 @@
 
           runBtn.addEventListener("click", () => {
             setActiveRun(runBtn);
-            loadReport(`/api/query/${encodeURIComponent(q.id)}`, sqlBtn);
+            loadReport(`/api/query/${encodeURIComponent(q.id)}`);
           });
 
           sqlBtn.addEventListener("click", () => {
             const sqlText = q.user_scoped
               ? q.sql.replace("%s", String(currentUser.user_id))
               : q.sql;
-            showSqlPanel(q.label, sqlText, sqlBtn);
+            if (elDock.classList.contains("open") && sqlBtn.classList.contains("active")) {
+              hideSqlPanel();
+            } else {
+              showSqlPanel(q.label, sqlText, sqlBtn);
+            }
           });
 
           row.appendChild(runBtn);
@@ -587,7 +599,10 @@
       }
 
       elInlineSql.textContent = data.sql;
-      showSqlPanel(data.label, data.sql, sqlBtn);
+      currentSql = data.sql;
+      if (elDock.classList.contains("open") && sqlBtn) {
+        showSqlPanel(data.label, data.sql, sqlBtn);
+      }
 
       if (!data.rows.length) {
         elTable.className = "status-msg";
@@ -658,6 +673,8 @@
       const collapsed = elDock.classList.toggle("collapsed");
       elToggleDock.textContent = collapsed ? "Expand" : "Minimize";
     });
+
+    document.getElementById("close-dock-btn").addEventListener("click", hideSqlPanel);
 
     document.getElementById("copy-sql-btn").addEventListener("click", async () => {
       if (!currentSql) return;
