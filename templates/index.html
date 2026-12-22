@@ -435,14 +435,62 @@
         <div class="stat"><span class="val" id="stat-db">elibrary</span><span class="lbl">Database</span></div>
       </div>
 
-      <div class="table-picker" id="table-picker-wrap">
-        <label for="table-select">Browse table:</label>
-        <select id="table-select"><option value="">Loading...</option></select>
-        <button class="btn btn-primary" id="view-table-btn">View Report</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="open-qu-btn" type="button">Quick Updates</button>
+        <div class="table-picker" id="table-picker-wrap">
+          <label for="table-select">Browse table:</label>
+          <select id="table-select"><option value="">Loading...</option></select>
+          <button class="btn btn-primary" id="view-table-btn">View Report</button>
+        </div>
       </div>
     </header>
 
-    <section class="report-card">
+    <section class="report-card" id="qu-section" style="display:none;">
+      <div class="report-head">
+        <div>
+          <div class="report-cat">Transactional UPDATE Actions (via syn_* views)</div>
+          <h2>Quick Updates</h2>
+          <p>Run any allowed UPDATE inside a transaction and inspect BEFORE / AFTER view rows and calculation.</p>
+        </div>
+        <div class="report-actions">
+          <span class="badge" id="qu-count">0 actions</span>
+          <button class="btn btn-outline" id="close-qu-btn" type="button">Back to Reports</button>
+        </div>
+      </div>
+
+      <div id="qu-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px;"></div>
+
+      <div id="qu-result" style="display:none;border-top:1px solid var(--border);padding-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h3 id="qu-res-title" style="font-size:1rem;">Result</h3>
+          <span class="badge" id="qu-res-badge">0 rows changed</span>
+        </div>
+        <div id="qu-calc" style="background:#eff6ff;border-left:3px solid #1d4ed8;padding:9px 12px;border-radius:6px;font-weight:600;font-size:0.86rem;margin-bottom:12px;"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+          <div>
+            <h4 style="font-size:0.74rem;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Before Update (View)</h4>
+            <div id="qu-before"></div>
+          </div>
+          <div>
+            <h4 style="font-size:0.74rem;text-transform:uppercase;color:#15803d;margin-bottom:6px;">After Update (View)</h4>
+            <div id="qu-after"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="qu-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:80;align-items:center;justify-content:center;padding:20px;">
+      <div style="background:#fff;border-radius:12px;max-width:500px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35);position:relative;">
+        <button id="qu-modal-close" type="button" style="position:absolute;top:12px;right:12px;border:1px solid var(--border);background:#fff;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:16px;">&times;</button>
+        <div class="badge" id="qu-modal-meta" style="margin-bottom:8px;">View</div>
+        <h3 id="qu-modal-title" style="font-size:1.15rem;margin-bottom:4px;">Action</h3>
+        <p id="qu-modal-desc" style="font-size:0.83rem;color:var(--muted);margin-bottom:12px;"></p>
+        <div id="qu-modal-err" class="error-msg" style="display:none;"></div>
+        <form id="qu-form"></form>
+      </div>
+    </div>
+
+    <section class="report-card" id="report-card">
       <div class="report-head">
         <div>
           <div class="report-cat" id="res-cat">E-Library Report</div>
@@ -579,6 +627,8 @@
     }
 
     function renderReport(data, sqlBtn = null) {
+      document.getElementById("qu-section").style.display = "none";
+      document.getElementById("report-card").style.display = "block";
       elError.style.display = "none";
       elCat.textContent = data.category || "Report";
       elTitle.textContent = data.label;
@@ -737,6 +787,120 @@
         elTable.textContent = "";
       }
     }
+
+    /* ============ Quick Updates (10 Transactional Actions) ============ */
+    let quickMeta = null;
+
+    function escHtml(v) {
+      if (v === null || v === undefined) return "";
+      return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderQuTable(rows) {
+      if (!rows || !rows.length) return '<div class="status-msg">No rows.</div>';
+      const cols = Object.keys(rows[0]);
+      return `<div class="table-wrap"><table style="font-size:0.75rem;"><thead><tr>${cols.map(c => `<th>${escHtml(c)}</th>`).join("")}</tr></thead><tbody>${
+        rows.slice(0, 6).map(r => `<tr>${cols.map(c => `<td>${r[c] === null || r[c] === undefined ? '<span class="null-val">NULL</span>' : escHtml(r[c])}</td>`).join("")}</tr>`).join("")
+      }</tbody></table></div>`;
+    }
+
+    async function loadQuickUpdates() {
+      document.getElementById("report-card").style.display = "none";
+      document.getElementById("qu-section").style.display = "block";
+      setActiveRun(null);
+      try {
+        const res = await fetch("/api/quick-updates/meta");
+        if (res.status === 401) { window.location.href = "/login"; return; }
+        quickMeta = await res.json();
+        document.getElementById("qu-count").textContent = `${quickMeta.actions.length} action${quickMeta.actions.length === 1 ? "" : "s"}`;
+        const grid = document.getElementById("qu-grid");
+        grid.innerHTML = quickMeta.actions.map(a => `
+          <div style="border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;background:#fafcff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span class="badge">Action #${a.num}</span>
+              <code style="font-size:0.7rem;color:var(--muted);">${escHtml(a.view)}</code>
+            </div>
+            <strong style="font-size:0.9rem;">${escHtml(a.title)}</strong>
+            <p style="font-size:0.78rem;color:var(--muted);flex:1;">${escHtml(a.description)}</p>
+            <div style="display:flex;gap:6px;margin-top:4px;">
+              <button class="btn btn-primary qu-open" type="button" data-qid="${escHtml(a.id)}" style="flex:1;justify-content:center;">Run Update…</button>
+            </div>
+          </div>
+        `).join("");
+        grid.querySelectorAll(".qu-open").forEach(b => { b.onclick = () => openQuickModal(b.dataset.qid); });
+      } catch (err) {
+        alert("Failed to load Quick Updates: " + err.message);
+      }
+    }
+
+    function openQuickModal(qid) {
+      const a = quickMeta.actions.find(x => x.id === qid);
+      if (!a) return;
+      document.getElementById("qu-modal-meta").textContent = `Action #${a.num} · ${a.view} · ${a.synonyms.join(", ")}`;
+      document.getElementById("qu-modal-title").textContent = a.title;
+      document.getElementById("qu-modal-desc").textContent = a.description;
+      const errEl = document.getElementById("qu-modal-err");
+      errEl.style.display = "none";
+
+      const form = document.getElementById("qu-form");
+      form.innerHTML = a.fields.map(f => {
+        if (f.type === "select") {
+          const opts = quickMeta.options[f.source] || [];
+          const blank = f.optional ? '<option value="">— All —</option>' : "";
+          const optHtml = opts.length
+            ? opts.map(o => `<option value="${escHtml(o.id)}">${escHtml(o.label)}</option>`).join("")
+            : (f.optional ? "" : '<option value="">(No eligible rows)</option>');
+          return `<div style="margin-bottom:10px;"><label style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:4px;">${escHtml(f.label)}</label><select name="${escHtml(f.name)}" ${f.optional ? "" : "required"} style="width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;">${blank}${optHtml}</select></div>`;
+        }
+        if (f.type === "select_static") {
+          return `<div style="margin-bottom:10px;"><label style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:4px;">${escHtml(f.label)}</label><select name="${escHtml(f.name)}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;">${f.options.map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join("")}</select></div>`;
+        }
+        return `<div style="margin-bottom:10px;"><label style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:4px;">${escHtml(f.label)}</label><input name="${escHtml(f.name)}" type="${escHtml(f.type)}" step="${escHtml(f.step || "any")}" value="${escHtml(f.default || "")}" ${f.name === "end_time" ? 'placeholder="Leave blank for NOW()"' : "required"} style="width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;"></div>`;
+      }).join("") + `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="btn btn-outline" id="qu-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Confirm &amp; Execute UPDATE</button>
+      </div>`;
+
+      document.getElementById("qu-cancel").onclick = () => { document.getElementById("qu-modal").style.display = "none"; };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        errEl.style.display = "none";
+        if (!confirm(`Run transactional UPDATE "${a.title}" on live MariaDB?`)) return;
+        const payload = {};
+        new FormData(form).forEach((v, k) => { payload[k] = v; });
+        try {
+          const res = await fetch(`/api/quick-updates/${encodeURIComponent(a.id)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Update failed");
+          document.getElementById("qu-modal").style.display = "none";
+          document.getElementById("qu-result").style.display = "block";
+          document.getElementById("qu-res-title").textContent = `#${a.num} ${data.action} (view: ${data.view})`;
+          document.getElementById("qu-res-badge").textContent = `${data.rows_changed} row${data.rows_changed === 1 ? "" : "s"} changed`;
+          document.getElementById("qu-calc").textContent = data.calculation;
+          document.getElementById("qu-before").innerHTML = renderQuTable(data.before);
+          document.getElementById("qu-after").innerHTML = renderQuTable(data.after);
+          showSqlPanel(`Quick Update #${a.num}: ${data.action}`, data.sql);
+          loadQuickUpdates();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = "block";
+        }
+      };
+      document.getElementById("qu-modal").style.display = "flex";
+    }
+
+    document.getElementById("open-qu-btn").addEventListener("click", loadQuickUpdates);
+    document.getElementById("close-qu-btn").addEventListener("click", () => {
+      document.getElementById("qu-section").style.display = "none";
+      document.getElementById("report-card").style.display = "block";
+    });
+    document.getElementById("qu-modal-close").addEventListener("click", () => {
+      document.getElementById("qu-modal").style.display = "none";
+    });
 
     init();
   </script>

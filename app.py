@@ -1416,5 +1416,8 @@ def browse_table(table_name):
         return jsonify({"error": str(exc)}), 500
 
 
+from quick_updates import quick_bp
+app.register_blueprint(quick_bp)
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
