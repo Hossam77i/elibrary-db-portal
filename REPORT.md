@@ -1,10 +1,10 @@
 # E-Library Portal — Complete Buttons & SQL Queries Report
 
-- **Generated:** 2026-12-22 11:19:49
-- **Database:** `elibrary` (MariaDB `11.8.6`, **115 tables**, **20 rows per table / 2,300 rows total**)
+- **Generated:** 2026-12-22 17:19:13
+- **Database:** `elibrary` (MariaDB `11.8.6`, **116 tables**, **2322 total rows**, post-migration)
 - **Total Report Buttons:** **54** (each sidebar item has a **Run** button + an **SQL** button)
-- **SQL Style:** Multi-line aligned `SELECT` / `JOIN` / `LEFT JOIN` / `GROUP_CONCAT` / `COUNT(DISTINCT)` / `GROUP BY`
-- **SQL Viewer:** Pinned at the bottom-right corner of the UI
+- **SQL Viewer:** Pinned at the bottom-right corner of the UI (hidden until clicked)
+- **Schema Migration:** See `migration.sql` (18 tables renamed, surrogate PKs on `DEPARTMENT`/`Seat_Assignment`/`Metadata_Value`, multivalued `Resource_Author_Contribution_Role`)
 
 ## 1. Authentication SQL (Login Page)
 
@@ -21,19 +21,19 @@ WHERE u.Email = %s
 
 | Tier | Roles Included | Report Buttons | Browsable Tables |
 |---|---|---|---|
-| **ADMIN** | System Admin, Institution Admin, Senior Librarian | 54 / 54 | 115 / 115 |
-| **SECURITY** | Security Analyst, Compliance Officer | 30 / 54 | 96 / 115 |
-| **STAFF** | Librarian, Archivist, Cataloger, Editor, Moderator, Curator, Acquisitions, Licensing, Billing, Support | 44 / 54 | 100 / 115 |
-| **USER** | Reader, Student, Faculty, Researcher, Guest | 23 / 54 | 0 / 115 |
+| **ADMIN** | System Admin, Institution Admin, Senior Librarian | 54 / 54 | 116 / 116 |
+| **SECURITY** | Security Analyst, Compliance Officer | 30 / 54 | 97 / 116 |
+| **STAFF** | Librarian, Archivist, Cataloger, Editor, Moderator, Curator, Acquisitions, Licensing, Billing, Support | 44 / 54 | 101 / 116 |
+| **USER** | Reader, Student, Faculty, Researcher, Guest | 23 / 54 | 0 / 116 |
 
 ## 3. Summary Table of All 54 Report Buttons
 
 | # | Category | Button Label | Allowed Roles | Scoped | Live Rows | Columns |
 |---|---|---|---|---|---|---|
 | 1 | My Account | **My Profile & Role** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 7 |
-| 2 | My Account | **My Loans** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 10 |
+| 2 | My Account | **My Loans** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 2 | 10 |
 | 3 | My Account | **My Holds** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 9 |
-| 4 | My Account | **My Downloads** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 9 |
+| 4 | My Account | **My Downloads** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 2 | 9 |
 | 5 | My Account | **My Bookmarks** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 9 |
 | 6 | My Account | **My Notifications** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 9 |
 | 7 | My Account | **My Subscriptions & Invoices** | USER, STAFF, SECURITY, ADMIN | User (`User_ID`) | 1 | 12 |
@@ -62,7 +62,7 @@ WHERE u.Email = %s
 | 30 | Users, Roles & Institutions | **Role Permissions** | ADMIN | Global | 20 | 6 |
 | 31 | Users, Roles & Institutions | **Notifications by User** | ADMIN | Global | 20 | 7 |
 | 32 | Users, Roles & Institutions | **Institutions by Country** | USER, STAFF, SECURITY, ADMIN | Global | 10 | 5 |
-| 33 | Loans, Requests & Holds | **Active Loans (Not Returned)** | STAFF, ADMIN | Global | 8 | 10 |
+| 33 | Loans, Requests & Holds | **Active Loans (Not Returned)** | STAFF, ADMIN | Global | 7 | 10 |
 | 34 | Loans, Requests & Holds | **Top 15 Users by Loans** | STAFF, ADMIN | Global | 15 | 7 |
 | 35 | Loans, Requests & Holds | **Resources with Most Loans** | STAFF, SECURITY, ADMIN | Global | 20 | 8 |
 | 36 | Loans, Requests & Holds | **Resource Files with Most Loans** | STAFF, ADMIN | Global | 20 | 7 |
@@ -103,7 +103,7 @@ SELECT u.User_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS Full_Name,
        GROUP_CONCAT(DISTINCT p.Permission_Name ORDER BY p.Permission_Name SEPARATOR ', ') AS Permissions
 FROM USER u
 JOIN ROLE r ON u.Role_ID = r.Role_ID
-LEFT JOIN HAS_PERMISSION hp ON r.Role_ID = hp.Role_ID
+LEFT JOIN Role_Permission hp ON r.Role_ID = hp.Role_ID
 LEFT JOIN PERMISSION p ON hp.Permission_ID = p.Permission_ID
 WHERE u.User_ID = %s
 GROUP BY u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Registration_Date, u.Account_Status, r.Role_Name;
@@ -115,7 +115,7 @@ GROUP BY u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Registration_Date, u.A
 - **Endpoint:** `GET /api/query/my-loans` · **CSV:** `GET /api/query/my-loans/csv`
 - **Allowed Tiers:** `USER, STAFF, SECURITY, ADMIN`
 - **Parameter:** `%s` = logged-in user's `User_ID` *(row count tested with `User_ID = 1`)*
-- **Live Result:** `1` rows × `10` columns
+- **Live Result:** `2` rows × `10` columns
 
 ```sql
 SELECT l.Loan_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS Borrower,
@@ -126,7 +126,7 @@ FROM LOAN l
 JOIN USER u ON l.User_ID = u.User_ID
 JOIN RESOURCE r ON l.Resource_ID = r.Resource_ID
 LEFT JOIN LICENSE_AGREEMENT la ON l.Agreement_ID = la.Agreement_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 WHERE l.User_ID = %s
 GROUP BY l.Loan_ID, u.First_Name, u.Last_Name, r.Title, r.Resource_Type,
@@ -151,7 +151,7 @@ FROM HOLD h
 JOIN USER u ON h.User_ID = u.User_ID
 JOIN RESOURCE r ON h.Resource_ID = r.Resource_ID
 LEFT JOIN ACCESS_LEVEL al ON r.Level_ID = al.Level_ID
-LEFT JOIN IN_LANGUAGE il ON r.Resource_ID = il.Resource_ID
+LEFT JOIN Resource_Language il ON r.Resource_ID = il.Resource_ID
 LEFT JOIN LANGUAGE lg ON il.Language_Code = lg.Language_Code
 WHERE h.User_ID = %s
 GROUP BY h.Hold_ID, u.First_Name, u.Last_Name, r.Title, r.Status,
@@ -165,7 +165,7 @@ ORDER BY h.Placed_At DESC;
 - **Endpoint:** `GET /api/query/my-downloads` · **CSV:** `GET /api/query/my-downloads/csv`
 - **Allowed Tiers:** `USER, STAFF, SECURITY, ADMIN`
 - **Parameter:** `%s` = logged-in user's `User_ID` *(row count tested with `User_ID = 1`)*
-- **Live Result:** `1` rows × `9` columns
+- **Live Result:** `2` rows × `9` columns
 
 ```sql
 SELECT d.Download_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS Full_Name,
@@ -180,7 +180,7 @@ LEFT JOIN FILE_FORMAT ff ON rf.Format_ID = ff.Format_ID
 LEFT JOIN USES_SUBSCRIPTION us ON d.Download_ID = us.Download_ID
 LEFT JOIN SUBSCRIPTION s ON us.Subscription_ID = s.Subscription_ID
 LEFT JOIN SUBSCRIPTION_PLAN sp ON s.Plan_ID = sp.Plan_ID
-LEFT JOIN TAGGED_WITH tw ON r.Resource_ID = tw.Resource_ID
+LEFT JOIN Resource_Tag tw ON r.Resource_ID = tw.Resource_ID
 LEFT JOIN TAG t ON tw.Tag_ID = t.Tag_ID
 WHERE d.User_ID = %s
 GROUP BY d.Download_ID, u.First_Name, u.Last_Name, r.Title, d.File_No,
@@ -279,7 +279,7 @@ SELECT r.Resource_ID, r.Title, r.Resource_Type, p.Name AS Publisher,
        GROUP_CONCAT(DISTINCT CONCAT(a.First_Name, ' ', a.Last_Name)
                     ORDER BY c.Author_Order SEPARATOR ', ') AS Authors
 FROM RESOURCE r
-JOIN CONTRIBUTES_TO c ON r.Resource_ID = c.Resource_ID
+JOIN Resource_Author c ON r.Resource_ID = c.Resource_ID
 JOIN AUTHOR a ON c.Author_ID = a.Author_ID
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
@@ -300,7 +300,7 @@ SELECT DISTINCT a.Author_ID, CONCAT(a.First_Name, ' ', a.Last_Name) AS Full_Name
        a.Nationality, COUNT(DISTINCT c.Resource_ID) AS Resource_Count,
        GROUP_CONCAT(DISTINCT r.Title ORDER BY r.Title SEPARATOR ', ') AS Titles
 FROM AUTHOR a
-LEFT JOIN CONTRIBUTES_TO c ON a.Author_ID = c.Author_ID
+LEFT JOIN Resource_Author c ON a.Author_ID = c.Author_ID
 LEFT JOIN RESOURCE r ON c.Resource_ID = r.Resource_ID
 GROUP BY a.Author_ID, a.First_Name, a.Last_Name, a.Nationality
 ORDER BY Full_Name;
@@ -316,10 +316,11 @@ ORDER BY Full_Name;
 ```sql
 SELECT a.Author_ID, CONCAT(a.First_Name, ' ', a.Last_Name) AS Author_Name,
        a.Nationality, COUNT(DISTINCT c.Resource_ID) AS Total_Resources,
-       GROUP_CONCAT(DISTINCT c.Contribution_Role ORDER BY c.Contribution_Role SEPARATOR ', ') AS Roles,
+       GROUP_CONCAT(DISTINCT racr.Contribution_Role ORDER BY racr.Contribution_Role SEPARATOR ', ') AS Roles,
        GROUP_CONCAT(DISTINCT r.Title ORDER BY r.Title SEPARATOR ', ') AS Titles
 FROM AUTHOR a
-JOIN CONTRIBUTES_TO c ON a.Author_ID = c.Author_ID
+JOIN Resource_Author c ON a.Author_ID = c.Author_ID
+LEFT JOIN Resource_Author_Contribution_Role racr ON c.Resource_ID = racr.Resource_ID AND c.Author_ID = racr.Author_ID
 JOIN RESOURCE r ON c.Resource_ID = r.Resource_ID
 GROUP BY a.Author_ID, a.First_Name, a.Last_Name, a.Nationality
 ORDER BY Total_Resources DESC, Author_Name;
@@ -341,11 +342,11 @@ FROM RESOURCE r
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
 LEFT JOIN CITY ctry ON p.City = ctry.City
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
-LEFT JOIN IN_LANGUAGE il ON r.Resource_ID = il.Resource_ID
+LEFT JOIN Resource_Language il ON r.Resource_ID = il.Resource_ID
 LEFT JOIN LANGUAGE lg ON il.Language_Code = lg.Language_Code
-LEFT JOIN TAGGED_WITH tw ON r.Resource_ID = tw.Resource_ID
+LEFT JOIN Resource_Tag tw ON r.Resource_ID = tw.Resource_ID
 LEFT JOIN TAG t ON tw.Tag_ID = t.Tag_ID
 GROUP BY r.Resource_ID, r.Title, r.Publication_Year, p.Name, ctry.Country
 ORDER BY r.Title;
@@ -367,7 +368,7 @@ FROM RESOURCE r
 LEFT JOIN ACCESS_LEVEL al ON r.Level_ID = al.Level_ID
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
-LEFT JOIN CONTRIBUTES_TO c ON r.Resource_ID = c.Resource_ID
+LEFT JOIN Resource_Author c ON r.Resource_ID = c.Resource_ID
 LEFT JOIN AUTHOR a ON c.Author_ID = a.Author_ID
 WHERE r.Status = 'Available' AND r.Publication_Year > 2015
 GROUP BY r.Resource_ID, r.Title, r.Resource_Type, r.Publication_Year, r.Edition,
@@ -387,7 +388,7 @@ SELECT cat.Category_ID, cat.Category_Name, parent.Category_Name AS Parent_Catego
        COUNT(DISTINCT b.Resource_ID) AS Resource_Count,
        GROUP_CONCAT(DISTINCT r.Title ORDER BY r.Title SEPARATOR ', ') AS Sample_Titles
 FROM CATEGORY cat
-JOIN BELONGS_TO b ON cat.Category_ID = b.Category_ID
+JOIN Resource_Category b ON cat.Category_ID = b.Category_ID
 JOIN RESOURCE r ON b.Resource_ID = r.Resource_ID
 LEFT JOIN CATEGORY parent ON cat.Parent_Category_ID = parent.Category_ID
 GROUP BY cat.Category_ID, cat.Category_Name, parent.Category_Name
@@ -408,7 +409,7 @@ SELECT l.Language_Code, l.Language_Name,
        GROUP_CONCAT(DISTINCT r.Resource_Type ORDER BY r.Resource_Type SEPARATOR ', ') AS Resource_Types,
        GROUP_CONCAT(DISTINCT r.Title ORDER BY r.Title SEPARATOR ', ') AS Titles
 FROM LANGUAGE l
-JOIN IN_LANGUAGE il ON l.Language_Code = il.Language_Code
+JOIN Resource_Language il ON l.Language_Code = il.Language_Code
 JOIN RESOURCE r ON il.Resource_ID = r.Resource_ID
 GROUP BY l.Language_Code, l.Language_Name
 ORDER BY Resource_Count DESC, l.Language_Name;
@@ -494,7 +495,7 @@ JOIN REVIEW rv ON r.Resource_ID = rv.Resource_ID
 LEFT JOIN USER u ON rv.User_ID = u.User_ID
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 GROUP BY r.Resource_ID, r.Title, p.Name
 HAVING AVG(rv.Rating) >= 4
@@ -518,7 +519,7 @@ JOIN DOWNLOAD d ON r.Resource_ID = d.Resource_ID
 LEFT JOIN ACCESS_LEVEL al ON r.Level_ID = al.Level_ID
 LEFT JOIN RESOURCE_FILE rf ON d.Resource_ID = rf.Resource_ID AND d.File_No = rf.File_No
 LEFT JOIN FILE_FORMAT ff ON rf.Format_ID = ff.Format_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 GROUP BY r.Resource_ID, r.Title, r.Resource_Type, al.Level_Name
 ORDER BY Total_Downloads DESC, r.Title
@@ -538,11 +539,11 @@ SELECT r.Resource_ID, r.Title, p.Name AS Publisher,
        ROUND(AVG(rv.Rating), 2) AS Avg_Rating,
        GROUP_CONCAT(DISTINCT cat.Category_Name ORDER BY cat.Category_Name SEPARATOR ', ') AS Categories
 FROM RESOURCE r
-JOIN FAVORITES f ON r.Resource_ID = f.Resource_ID
+JOIN Favorite f ON r.Resource_ID = f.Resource_ID
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
 LEFT JOIN REVIEW rv ON r.Resource_ID = rv.Resource_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 GROUP BY r.Resource_ID, r.Title, p.Name
 ORDER BY Favorite_Count DESC, r.Title
@@ -564,9 +565,9 @@ SELECT rl.List_ID, rl.List_Name, rl.Visibility,
        GROUP_CONCAT(DISTINCT r.Title ORDER BY c.Item_Order SEPARATOR ', ') AS Resources
 FROM READING_LIST rl
 JOIN USER u ON rl.User_ID = u.User_ID
-LEFT JOIN CONTAINS c ON rl.List_ID = c.List_ID
+LEFT JOIN Reading_List_Item c ON rl.List_ID = c.List_ID
 LEFT JOIN RESOURCE r ON c.Resource_ID = r.Resource_ID
-LEFT JOIN SHARED_WITH sw ON rl.List_ID = sw.List_ID
+LEFT JOIN Reading_List_Share sw ON rl.List_ID = sw.List_ID
 GROUP BY rl.List_ID, rl.List_Name, rl.Visibility, u.First_Name, u.Last_Name
 ORDER BY Total_Items DESC, rl.List_Name;
 ```
@@ -716,7 +717,7 @@ SELECT u.User_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS User_Name,
        GROUP_CONCAT(DISTINCT ach.Achievement_Name ORDER BY ach.Achievement_Name SEPARATOR ', ') AS Badges
 FROM USER u
 JOIN ROLE ro ON u.Role_ID = ro.Role_ID
-JOIN EARNS e ON u.User_ID = e.User_ID
+JOIN User_Achievement e ON u.User_ID = e.User_ID
 JOIN ACHIEVEMENT ach ON e.Achievement_ID = ach.Achievement_ID
 LEFT JOIN MEMBER_OF mo ON u.User_ID = mo.User_ID
 LEFT JOIN INSTITUTION inst ON mo.Institution_ID = inst.Institution_ID
@@ -737,20 +738,21 @@ LIMIT 10;
 ```sql
 SELECT u.User_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS User_Name,
        u.Email, u.Account_Status, ro.Role_Name,
-       inst.Name AS Institution, aff.Dept_Name AS Department,
+       inst.Name AS Institution, dept.Dept_Name AS Department,
        GROUP_CONCAT(DISTINCT up.Phone ORDER BY up.Phone SEPARATOR ', ') AS Phones,
        GROUP_CONCAT(DISTINCT p.Permission_Name ORDER BY p.Permission_Name SEPARATOR ', ') AS Permissions
 FROM USER u
 JOIN ROLE ro ON u.Role_ID = ro.Role_ID
-LEFT JOIN HAS_PERMISSION hp ON ro.Role_ID = hp.Role_ID
+LEFT JOIN Role_Permission hp ON ro.Role_ID = hp.Role_ID
 LEFT JOIN PERMISSION p ON hp.Permission_ID = p.Permission_ID
 LEFT JOIN MEMBER_OF mo ON u.User_ID = mo.User_ID
 LEFT JOIN INSTITUTION inst ON mo.Institution_ID = inst.Institution_ID
 LEFT JOIN AFFILIATED_WITH aff ON u.User_ID = aff.User_ID
+LEFT JOIN DEPARTMENT dept ON aff.Department_ID = dept.Department_ID
 LEFT JOIN USER_PHONE up ON u.User_ID = up.User_ID
 WHERE u.Account_Status = 'Active'
 GROUP BY u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Account_Status,
-         ro.Role_Name, inst.Name, aff.Dept_Name
+         ro.Role_Name, inst.Name, dept.Dept_Name
 ORDER BY ro.Role_Name, User_Name;
 ```
 
@@ -768,7 +770,7 @@ SELECT ro.Role_ID, ro.Role_Name, ro.Description,
        GROUP_CONCAT(DISTINCT p.Permission_Name ORDER BY p.Permission_Name SEPARATOR ', ') AS Permissions
 FROM ROLE ro
 LEFT JOIN USER u ON ro.Role_ID = u.Role_ID
-LEFT JOIN HAS_PERMISSION hp ON ro.Role_ID = hp.Role_ID
+LEFT JOIN Role_Permission hp ON ro.Role_ID = hp.Role_ID
 LEFT JOIN PERMISSION p ON hp.Permission_ID = p.Permission_ID
 GROUP BY ro.Role_ID, ro.Role_Name, ro.Description
 ORDER BY ro.Role_ID;
@@ -824,7 +826,7 @@ ORDER BY Institution_Count DESC, c.Country;
 - **Buttons:** `▶ Active Loans (Not Returned)` (runs report + CSV/Print) · `SQL` (shows query at bottom-right)
 - **Endpoint:** `GET /api/query/active-loans` · **CSV:** `GET /api/query/active-loans/csv`
 - **Allowed Tiers:** `STAFF, ADMIN`
-- **Live Result:** `8` rows × `10` columns
+- **Live Result:** `7` rows × `10` columns
 
 ```sql
 SELECT l.Loan_ID, CONCAT(u.First_Name, ' ', u.Last_Name) AS Borrower,
@@ -836,7 +838,7 @@ JOIN USER u ON l.User_ID = u.User_ID
 JOIN ROLE ro ON u.Role_ID = ro.Role_ID
 JOIN RESOURCE r ON l.Resource_ID = r.Resource_ID
 LEFT JOIN LICENSE_AGREEMENT la ON l.Agreement_ID = la.Agreement_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 WHERE l.Return_Date IS NULL
 GROUP BY l.Loan_ID, u.First_Name, u.Last_Name, u.Email, ro.Role_Name,
@@ -884,7 +886,7 @@ JOIN LOAN l ON r.Resource_ID = l.Resource_ID
 LEFT JOIN PUBLISHES pub ON r.Resource_ID = pub.Resource_ID
 LEFT JOIN PUBLISHER p ON pub.Publisher_ID = p.Publisher_ID
 LEFT JOIN ACCESS_LEVEL al ON r.Level_ID = al.Level_ID
-LEFT JOIN BELONGS_TO b ON r.Resource_ID = b.Resource_ID
+LEFT JOIN Resource_Category b ON r.Resource_ID = b.Resource_ID
 LEFT JOIN CATEGORY cat ON b.Category_ID = cat.Category_ID
 GROUP BY r.Resource_ID, r.Title, r.Resource_Type, p.Name, al.Level_Name
 ORDER BY Total_Loans DESC, r.Title;
@@ -997,7 +999,7 @@ FROM SUBSCRIPTION_PLAN sp
 JOIN SUBSCRIPTION s ON sp.Plan_ID = s.Plan_ID
 LEFT JOIN PLAN_TYPE pt ON sp.Plan_Type = pt.Plan_Type
 LEFT JOIN ACCESS_LEVEL al ON sp.Level_ID = al.Level_ID
-LEFT JOIN APPLIES_TO ap ON sp.Plan_ID = ap.Plan_ID
+LEFT JOIN Promo_Plan ap ON sp.Plan_ID = ap.Plan_ID
 LEFT JOIN PROMO_CODE pc ON ap.Promo_ID = pc.Promo_ID
 GROUP BY sp.Plan_ID, sp.Plan_Name, sp.Plan_Type, pt.Max_Seats, al.Level_Name
 ORDER BY Total_Value DESC, sp.Plan_Name;
@@ -1015,7 +1017,7 @@ SELECT sp.Plan_ID, sp.Plan_Name, sp.Price, pt.Max_Seats, al.Level_Name,
        MAX(pc.Discount_Percent) AS Highest_Discount,
        GROUP_CONCAT(DISTINCT pc.Code ORDER BY pc.Code SEPARATOR ', ') AS Promo_Codes
 FROM SUBSCRIPTION_PLAN sp
-JOIN APPLIES_TO ap ON sp.Plan_ID = ap.Plan_ID
+JOIN Promo_Plan ap ON sp.Plan_ID = ap.Plan_ID
 JOIN PROMO_CODE pc ON ap.Promo_ID = pc.Promo_ID
 LEFT JOIN PLAN_TYPE pt ON sp.Plan_Type = pt.Plan_Type
 LEFT JOIN ACCESS_LEVEL al ON sp.Level_ID = al.Level_ID
@@ -1178,7 +1180,7 @@ SELECT la.Agreement_ID, la.Agreement_Status, rh.Holder_Name, li.License_Name,
 FROM LICENSE_AGREEMENT la
 LEFT JOIN RIGHTS_HOLDER rh ON la.Holder_ID = rh.Holder_ID
 LEFT JOIN LICENSE li ON la.License_ID = li.License_ID
-LEFT JOIN COVERS c ON la.Agreement_ID = c.Agreement_ID
+LEFT JOIN License_Coverage c ON la.Agreement_ID = c.Agreement_ID
 LEFT JOIN RESOURCE r ON c.Resource_ID = r.Resource_ID
 LEFT JOIN LOAN l ON la.Agreement_ID = l.Agreement_ID
 GROUP BY la.Agreement_ID, la.Agreement_Status, rh.Holder_Name, li.License_Name, la.Max_Concurrent_Loans
@@ -1272,7 +1274,7 @@ SELECT inc.Severity,
        GROUP_CONCAT(DISTINCT CONCAT(u.First_Name, ' ', u.Last_Name)
                     ORDER BY u.Last_Name SEPARATOR ', ') AS Assigned_Analysts
 FROM INCIDENT inc
-LEFT JOIN LINKED_TO lt ON inc.Incident_ID = lt.Incident_ID
+LEFT JOIN Incident_Vulnerability lt ON inc.Incident_ID = lt.Incident_ID
 LEFT JOIN VULNERABILITY v ON lt.Vulnerability_ID = v.Vulnerability_ID
 LEFT JOIN INVESTIGATION inv ON inc.Incident_ID = inv.Incident_ID
 LEFT JOIN ANALYST a ON inv.Analyst_ID = a.Analyst_ID
@@ -1298,7 +1300,7 @@ SELECT v.Vulnerability_ID, v.CVE_Code, v.Title, v.CVSS_Score, cr.Severity,
 FROM VULNERABILITY v
 JOIN CVSS_RATING cr ON v.CVSS_Score = cr.CVSS_Score
 LEFT JOIN DEVICE_VULNERABILITY dv ON v.Vulnerability_ID = dv.Vulnerability_ID
-LEFT JOIN LINKED_TO lt ON v.Vulnerability_ID = lt.Vulnerability_ID
+LEFT JOIN Incident_Vulnerability lt ON v.Vulnerability_ID = lt.Vulnerability_ID
 LEFT JOIN INCIDENT inc ON lt.Incident_ID = inc.Incident_ID
 WHERE v.Patch_Available = 0 AND cr.Severity IN ('High', 'Critical')
 GROUP BY v.Vulnerability_ID, v.CVE_Code, v.Title, v.CVSS_Score, cr.Severity, v.Published_Date
