@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Library Reporting & Database Console</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --sidebar: #0f172a;
+      --sidebar-hover: #1e293b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --code-bg: #0b1120;
+      --code-text: #bfdbfe;
+      --radius: 12px;
+    }
+
+    /* Tier accent colors */
+    body.tier-ADMIN { --accent: #b91c1c; --accent-soft: #fee2e2; }
+    body.tier-SECURITY { --accent: #b45309; --accent-soft: #fef3c7; }
+    body.tier-STAFF { --accent: #1d4ed8; --accent-soft: #dbeafe; }
+    body.tier-USER { --accent: #15803d; --accent-soft: #dcfce7; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 340px;
+      flex-shrink: 0;
+      background: var(--sidebar);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      max-height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow-y: auto;
+      padding: 18px 14px 36px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 12px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; }
+    .brand p { font-size: 0.74rem; color: #94a3b8; }
+
+    .user-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .user-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .user-name { font-size: 0.88rem; font-weight: 700; color: #fff; }
+    .user-email { font-size: 0.74rem; color: #94a3b8; }
+    .tier-pill {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: var(--accent-soft, #dbeafe);
+      color: var(--accent, #1d4ed8);
+    }
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.5); }
+
+    .search-box {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 0.83rem;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .search-box::placeholder { color: #94a3b8; }
+    .search-box:focus { border-color: #60a5fa; }
+
+    .cat-title {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #93c5fd;
+      padding: 12px 6px 6px;
+      font-weight: 700;
+    }
+
+    /* Dual-button row: [Run Report] [SQL] */
+    .q-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .q-run {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .q-run:hover { background: var(--sidebar-hover); border-color: rgba(96, 165, 250, 0.35); }
+    .q-run.active { background: #1d4ed8; color: #fff; font-weight: 600; border-color: #3b82f6; }
+    .q-run .play { font-size: 0.66rem; opacity: 0.8; flex-shrink: 0; }
+
+    .q-sql {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #93c5fd;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s;
+    }
+    .q-sql:hover { background: #1e3a5f; color: #fff; }
+    .q-sql.active { background: #0ea5e9; color: #0f172a; border-color: #38bdf8; }
+
+    /* Main workspace */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 22px 26px 260px; /* space for pinned bottom-right SQL dock */
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .stats { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+    .stat { display: flex; flex-direction: column; }
+    .stat .val { font-size: 1.05rem; font-weight: 800; color: var(--accent, var(--primary)); }
+    .stat .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .table-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .table-picker label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .table-picker select {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+      font-size: 0.84rem;
+      max-width: 220px;
+    }
+
+    .btn {
+      border: none;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+
+    /* Report card */
+    .report-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .report-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .report-cat {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      font-weight: 700;
+      color: var(--accent, var(--primary));
+      margin-bottom: 4px;
+    }
+    .report-head h2 { font-size: 1.25rem; font-weight: 800; }
+    .report-head p { font-size: 0.86rem; color: var(--muted); margin-top: 3px; }
+
+    .report-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .report-meta {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .report-meta strong { color: var(--text); }
+
+    .badge {
+      background: var(--accent-soft, #dbeafe);
+      color: var(--accent, #1d4ed8);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      background: #f8fafc;
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      color: #334155;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+      max-width: 340px;
+      word-break: break-word;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #fafcff; }
+    .null-val { color: #94a3b8; font-style: italic; }
+
+    .report-sql-inline {
+      display: none;
+      margin-top: 14px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+    }
+
+    .status-msg { padding: 28px; text-align: center; color: var(--muted); font-size: 0.92rem; }
+    .error-msg {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      margin-bottom: 12px;
+    }
+
+    /* Pinned Bottom-Right SQL Viewer Panel */
+    .sql-dock {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: min(560px, calc(100vw - 380px));
+      min-width: 320px;
+      max-height: 44vh;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 12px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 50;
+    }
+    .sql-dock.collapsed { max-height: 40px; }
+    .sql-dock-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 14px;
+      background: #172033;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 0.78rem;
+      color: #f8fafc;
+      gap: 10px;
+    }
+    .sql-dock-title {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sql-dock-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .dock-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .dock-btn:hover { background: rgba(96, 165, 250, 0.25); }
+    .sql-dock pre {
+      margin: 0;
+      padding: 12px 14px;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre;
+    }
+
+    @media (max-width: 960px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; max-height: 340px; position: static; }
+      .main { padding: 16px 16px 260px; }
+      .sql-dock { width: calc(100vw - 24px); right: 12px; bottom: 12px; min-width: 0; }
+    }
+
+    @media print {
+      .sidebar, .topbar, .sql-dock, .report-actions { display: none !important; }
+      .main { padding: 0; }
+      .report-card { border: none; box-shadow: none; padding: 0; }
+      .report-sql-inline { display: block !important; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">EL</span>
+      <div>
+        <h1>E-Library Portal</h1>
+        <p id="conn-label">MariaDB · connecting...</p>
+      </div>
+    </div>
+
+    <div class="user-card">
+      <div class="user-row">
+        <span class="user-name" id="user-name">Loading...</span>
+        <span class="tier-pill" id="user-tier">-</span>
+      </div>
+      <div class="user-row">
+        <span class="user-email" id="user-role-email">-</span>
+        <button class="logout-btn" id="logout-btn">Sign Out</button>
+      </div>
+    </div>
+
+    <input type="text" id="filter-input" class="search-box" placeholder="Filter reports...">
+    <div id="query-nav"></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="stats">
+        <div class="stat"><span class="val" id="stat-tier">-</span><span class="lbl">Access Tier</span></div>
+        <div class="stat"><span class="val" id="stat-queries">-</span><span class="lbl">Available Reports</span></div>
+        <div class="stat"><span class="val" id="stat-tables">-</span><span class="lbl">Accessible Tables</span></div>
+        <div class="stat"><span class="val" id="stat-db">elibrary</span><span class="lbl">Database</span></div>
+      </div>
+
+      <div class="table-picker" id="table-picker-wrap">
+        <label for="table-select">Browse table:</label>
+        <select id="table-select"><option value="">Loading...</option></select>
+        <button class="btn btn-primary" id="view-table-btn">View Report</button>
+      </div>
+    </header>
+
+    <section class="report-card">
+      <div class="report-head">
+        <div>
+          <div class="report-cat" id="res-cat">E-Library Report</div>
+          <h2 id="res-title">Welcome</h2>
+          <p id="res-desc">Use the dual buttons on the left: click the report button to run it, or click SQL to inspect its query at the bottom-right.</p>
+        </div>
+        <div class="report-actions">
+          <span class="badge" id="res-count" style="display:none;">0 rows</span>
+          <a class="btn btn-outline" id="csv-btn" style="display:none;" href="#">Export CSV</a>
+          <button class="btn btn-outline" id="print-btn" style="display:none;">Print Report</button>
+        </div>
+      </div>
+
+      <div class="report-meta" id="res-meta" style="display:none;">
+        <span><strong>Generated by:</strong> <span id="meta-by">-</span></span>
+        <span><strong>Timestamp:</strong> <span id="meta-at">-</span></span>
+        <span><strong>Engine:</strong> MariaDB 11.8</span>
+      </div>
+
+      <div id="error-box" class="error-msg" style="display:none;"></div>
+      <div id="table-container" class="status-msg">Select a report to execute.</div>
+      <pre class="report-sql-inline" id="report-sql-inline"></pre>
+    </section>
+  </main>
+
+  <!-- Pinned Bottom-Right SQL Query Panel -->
+  <aside class="sql-dock" id="sql-dock">
+    <div class="sql-dock-head">
+      <span class="sql-dock-title" id="sql-dock-title">SQL Query Viewer (bottom-right)</span>
+      <div class="sql-dock-btns">
+        <button class="dock-btn" id="copy-sql-btn">Copy</button>
+        <button class="dock-btn" id="toggle-dock-btn">Minimize</button>
+      </div>
+    </div>
+    <pre id="sql-dock-code">-- Click "SQL" next to any report (or run a report) to view its exact SQL here.</pre>
+  </aside>
+
+  <script>
+    let allCategories = {};
+    let currentSql = "";
+    let currentUser = null;
+
+    const elNav = document.getElementById("query-nav");
+    const elFilter = document.getElementById("filter-input");
+    const elSelect = document.getElementById("table-select");
+    const elCat = document.getElementById("res-cat");
+    const elTitle = document.getElementById("res-title");
+    const elDesc = document.getElementById("res-desc");
+    const elCount = document.getElementById("res-count");
+    const elMeta = document.getElementById("res-meta");
+    const elMetaBy = document.getElementById("meta-by");
+    const elMetaAt = document.getElementById("meta-at");
+    const elCsv = document.getElementById("csv-btn");
+    const elPrint = document.getElementById("print-btn");
+    const elError = document.getElementById("error-box");
+    const elTable = document.getElementById("table-container");
+    const elInlineSql = document.getElementById("report-sql-inline");
+    const elDock = document.getElementById("sql-dock");
+    const elDockTitle = document.getElementById("sql-dock-title");
+    const elDockCode = document.getElementById("sql-dock-code");
+    const elToggleDock = document.getElementById("toggle-dock-btn");
+
+    function showSqlPanel(title, sqlText, activeSqlBtn = null) {
+      currentSql = sqlText;
+      elDockTitle.textContent = `SQL · ${title}`;
+      elDockCode.textContent = sqlText;
+      elDock.classList.remove("collapsed");
+      elToggleDock.textContent = "Minimize";
+      document.querySelectorAll(".q-sql").forEach(b => b.classList.remove("active"));
+      if (activeSqlBtn) activeSqlBtn.classList.add("active");
+    }
+
+    function setActiveRun(btn) {
+      document.querySelectorAll(".q-run").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    }
+
+    function renderNav(filterText = "") {
+      const f = filterText.trim().toLowerCase();
+      elNav.innerHTML = "";
+      for (const [cat, items] of Object.entries(allCategories)) {
+        const filtered = items.filter(q =>
+          !f || q.label.toLowerCase().includes(f) || q.description.toLowerCase().includes(f) || cat.toLowerCase().includes(f)
+        );
+        if (!filtered.length) continue;
+        const h = document.createElement("div");
+        h.className = "cat-title";
+        h.textContent = cat;
+        elNav.appendChild(h);
+
+        for (const q of filtered) {
+          const row = document.createElement("div");
+          row.className = "q-row";
+
+          const runBtn = document.createElement("button");
+          runBtn.className = "q-run";
+          runBtn.title = `Run report: ${q.description}`;
+          runBtn.innerHTML = `<span class="play">▶</span><span></span>`;
+          runBtn.querySelectorAll("span")[1].textContent = q.label;
+
+          const sqlBtn = document.createElement("button");
+          sqlBtn.className = "q-sql";
+          sqlBtn.textContent = "SQL";
+          sqlBtn.title = "Show SQL query at bottom-right";
+
+          runBtn.addEventListener("click", () => {
+            setActiveRun(runBtn);
+            loadReport(`/api/query/${encodeURIComponent(q.id)}`, sqlBtn);
+          });
+
+          sqlBtn.addEventListener("click", () => {
+            const sqlText = q.user_scoped
+              ? q.sql.replace("%s", String(currentUser.user_id))
+              : q.sql;
+            showSqlPanel(q.label, sqlText, sqlBtn);
+          });
+
+          row.appendChild(runBtn);
+          row.appendChild(sqlBtn);
+          elNav.appendChild(row);
+        }
+      }
+    }
+
+    function renderReport(data, sqlBtn = null) {
+      elError.style.display = "none";
+      elCat.textContent = data.category || "Report";
+      elTitle.textContent = data.label;
+      elDesc.textContent = data.description;
+      elCount.textContent = `${data.row_count} row${data.row_count === 1 ? "" : "s"}`;
+      elCount.style.display = "inline-block";
+
+      elMetaBy.textContent = data.executed_by;
+      elMetaAt.textContent = data.executed_at;
+      elMeta.style.display = "flex";
+      elPrint.style.display = "inline-flex";
+
+      if (data.id) {
+        elCsv.href = `/api/query/${encodeURIComponent(data.id)}/csv`;
+        elCsv.style.display = "inline-flex";
+      } else {
+        elCsv.style.display = "none";
+      }
+
+      elInlineSql.textContent = data.sql;
+      showSqlPanel(data.label, data.sql, sqlBtn);
+
+      if (!data.rows.length) {
+        elTable.className = "status-msg";
+        elTable.textContent = "No rows returned for this report.";
+        return;
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const hr = document.createElement("tr");
+      for (const col of data.columns) {
+        const th = document.createElement("th");
+        th.textContent = col;
+        hr.appendChild(th);
+      }
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const row of data.rows) {
+        const tr = document.createElement("tr");
+        for (const col of data.columns) {
+          const td = document.createElement("td");
+          const val = row[col];
+          if (val === null || val === undefined) {
+            td.innerHTML = '<span class="null-val">NULL</span>';
+          } else {
+            td.textContent = val;
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      elTable.className = "";
+      elTable.innerHTML = "";
+      elTable.appendChild(wrap);
+    }
+
+    async function loadReport(url, sqlBtn = null) {
+      elError.style.display = "none";
+      elTable.className = "status-msg";
+      elTable.textContent = "Executing query on MariaDB...";
+      try {
+        const res = await fetch(url);
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        renderReport(data, sqlBtn);
+      } catch (err) {
+        elError.textContent = `Error: ${err.message}`;
+        elError.style.display = "block";
+        elTable.textContent = "";
+      }
+    }
+
+    elFilter.addEventListener("input", () => renderNav(elFilter.value));
+
+    elPrint.addEventListener("click", () => window.print());
+
+    elToggleDock.addEventListener("click", () => {
+      const collapsed = elDock.classList.toggle("collapsed");
+      elToggleDock.textContent = collapsed ? "Expand" : "Minimize";
+    });
+
+    document.getElementById("copy-sql-btn").addEventListener("click", async () => {
+      if (!currentSql) return;
+      try {
+        await navigator.clipboard.writeText(currentSql);
+        const btn = document.getElementById("copy-sql-btn");
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+      } catch (_) {}
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/login";
+    });
+
+    document.getElementById("view-table-btn").addEventListener("click", () => {
+      const tbl = elSelect.value;
+      if (!tbl) return;
+      setActiveRun(null);
+      loadReport(`/api/table/${encodeURIComponent(tbl)}?limit=50`);
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("/api/meta");
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        const meta = await res.json();
+        if (!res.ok) throw new Error(meta.error || "Failed to load metadata");
+
+        currentUser = meta.user;
+        document.body.className = `tier-${meta.user.tier}`;
+        document.getElementById("conn-label").textContent = `MariaDB · ${meta.host}`;
+        document.getElementById("user-name").textContent = meta.user.full_name;
+        document.getElementById("user-tier").textContent = meta.user.tier;
+        document.getElementById("user-role-email").textContent = `${meta.user.role_name} · ${meta.user.email}`;
+
+        document.getElementById("stat-tier").textContent = meta.user.tier;
+        document.getElementById("stat-queries").textContent = `${meta.query_count} / ${meta.total_queries}`;
+        document.getElementById("stat-tables").textContent = `${meta.table_count} / ${meta.total_tables}`;
+        document.getElementById("stat-db").textContent = meta.database;
+
+        if (meta.tables.length) {
+          elSelect.innerHTML = meta.tables.map(t => `<option value="${t}">${t}</option>`).join("");
+        } else {
+          document.getElementById("table-picker-wrap").style.display = "none";
+        }
+
+        allCategories = meta.categories;
+        renderNav();
+
+        const firstRun = document.querySelector(".q-run");
+        if (firstRun) firstRun.click();
+      } catch (err) {
+        elError.textContent = `Connection error: ${err.message}`;
+        elError.style.display = "block";
+        elTable.textContent = "";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

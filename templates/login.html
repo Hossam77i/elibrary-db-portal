@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — E-Library Portal</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --code-bg: #0b1120;
+      --code-text: #bfdbfe;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 55%, #172554 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--text);
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      background: var(--card);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .left {
+      padding: 40px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+    }
+
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      margin-bottom: 14px;
+      outline: none;
+      transition: border 0.15s;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12); }
+
+    .btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-top: 4px;
+    }
+    .btn:hover { background: var(--primary-hover); }
+
+    .err {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .right {
+      background: #f8fafc;
+      border-left: 1px solid var(--border);
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .right h2 { font-size: 0.98rem; color: #0f172a; }
+    .right p { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
+
+    .acct-list { display: flex; flex-direction: column; gap: 8px; }
+    .acct {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .acct:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .acct .info { font-size: 0.8rem; }
+    .acct .info strong { display: block; color: #0f172a; font-size: 0.84rem; }
+    .acct .info span { color: var(--muted); }
+    .tier {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    .tier-ADMIN { background: #fee2e2; color: #991b1b; }
+    .tier-SECURITY { background: #fef3c7; color: #92400e; }
+    .tier-STAFF { background: #dbeafe; color: #1e40af; }
+    .tier-USER { background: #dcfce7; color: #166534; }
+
+    .sql-dock {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: min(460px, calc(100vw - 36px));
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+    }
+    .sql-dock-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(30, 41, 59, 0.9);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .sql-dock pre {
+      padding: 10px 12px;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      .right { border-left: none; border-top: 1px solid var(--border); }
+      .sql-dock { position: static; margin-top: 16px; width: 100%; }
+      body { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="left">
+      <div class="logo">
+        <span class="logo-mark">EL</span>
+        E-Library Portal
+      </div>
+      <p class="subtitle">Sign in using your MariaDB account (Email + SHA-256 Password Hash).</p>
+
+      <div id="err" class="err"></div>
+
+      <form id="login-form">
+        <label for="email">Email Address</label>
+        <input id="email" type="email" placeholder="user19@elibrary.example" required autocomplete="username">
+
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="Enter password" required autocomplete="current-password">
+
+        <button class="btn" type="submit">Sign In</button>
+      </form>
+    </div>
+
+    <div class="right">
+      <h2>Demo Accounts (click to fill)</h2>
+      <p>Each role unlocks a different interface, report set, and table access level enforced server-side.</p>
+
+      <div class="acct-list">
+        <div class="acct" data-email="user19@elibrary.example" data-pw="AdminPassword123!">
+          <div class="info"><strong>System Admin</strong><span>user19@elibrary.example · AdminPassword123!</span></div>
+          <span class="tier tier-ADMIN">Admin</span>
+        </div>
+        <div class="acct" data-email="user17@elibrary.example" data-pw="SecurityPassword123!">
+          <div class="info"><strong>Security Analyst</strong><span>user17@elibrary.example · SecurityPassword123!</span></div>
+          <span class="tier tier-SECURITY">Security</span>
+        </div>
+        <div class="acct" data-email="user5@elibrary.example" data-pw="StaffPassword123!">
+          <div class="info"><strong>Librarian</strong><span>user5@elibrary.example · StaffPassword123!</span></div>
+          <span class="tier tier-STAFF">Staff</span>
+        </div>
+        <div class="acct" data-email="user1@elibrary.example" data-pw="ReaderPassword123!">
+          <div class="info"><strong>Reader (Normal User)</strong><span>user1@elibrary.example · ReaderPassword123!</span></div>
+          <span class="tier tier-USER">User</span>
+        </div>
+        <div class="acct" data-email="user20@elibrary.example" data-pw="UserPassword123!">
+          <div class="info"><strong>Guest (Suspended Test)</strong><span>user20@elibrary.example · UserPassword123!</span></div>
+          <span class="tier tier-USER">Blocked</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sql-dock" id="sql-dock">
+    <div class="sql-dock-head" id="sql-dock-head">
+      <span>Auth SQL Query (Email + SHA-256 Hash)</span>
+      <span id="dock-toggle">Hide</span>
+    </div>
+    <pre id="sql-dock-code">{{ login_sql }}</pre>
+  </div>
+
+  <script>
+    const errBox = document.getElementById("err");
+    const emailInput = document.getElementById("email");
+    const pwInput = document.getElementById("password");
+    const dockCode = document.getElementById("sql-dock-code");
+    const dockToggle = document.getElementById("dock-toggle");
+
+    document.querySelectorAll(".acct").forEach(card => {
+      card.addEventListener("click", () => {
+        emailInput.value = card.dataset.email;
+        pwInput.value = card.dataset.pw;
+        errBox.style.display = "none";
+      });
+    });
+
+    document.getElementById("sql-dock-head").addEventListener("click", () => {
+      const hidden = dockCode.style.display === "none";
+      dockCode.style.display = hidden ? "block" : "none";
+      dockToggle.textContent = hidden ? "Hide" : "Show";
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: emailInput.value.trim(),
+            password: pwInput.value,
+          }),
+        });
+        const data = await res.json();
+        if (data.sql) dockCode.textContent = data.sql;
+        if (!res.ok) {
+          errBox.textContent = data.error || "Sign in failed.";
+          errBox.style.display = "block";
+          return;
+        }
+        window.location.href = "/";
+      } catch (err) {
+        errBox.textContent = "Network error: " + err.message;
+        errBox.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Runtime / local database data
+mariadb-data/
+mariadb-run/
+adminer/
+__pycache__/
+*.py[cod]
+*.log
+.env
