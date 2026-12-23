@@ -460,6 +460,14 @@
 
       <div id="qu-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px;"></div>
 
+      <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="font-size:1rem;">Quick Deletes (6 Simple Leaf-Table Deletes)</h3>
+          <span class="badge" id="qd-count" style="background:#fee2e2;color:#991b1b;">0 actions</span>
+        </div>
+        <div id="qd-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;"></div>
+      </div>
+
       <div id="qu-result" style="display:none;border-top:1px solid var(--border);padding-top:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <h3 id="qu-res-title" style="font-size:1rem;">Result</h3>
@@ -828,9 +836,77 @@
           </div>
         `).join("");
         grid.querySelectorAll(".qu-open").forEach(b => { b.onclick = () => openQuickModal(b.dataset.qid); });
+        await loadQuickDeletes();
       } catch (err) {
         alert("Failed to load Quick Updates: " + err.message);
       }
+    }
+
+    let deleteMeta = null;
+    async function loadQuickDeletes() {
+      const res = await fetch("/api/quick-deletes/meta");
+      deleteMeta = await res.json();
+      document.getElementById("qd-count").textContent = `${deleteMeta.actions.length} action${deleteMeta.actions.length === 1 ? "" : "s"}`;
+      const grid = document.getElementById("qd-grid");
+      grid.innerHTML = deleteMeta.actions.map(a => `
+        <div style="border:1px solid #fecaca;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;background:#fffafa;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span class="badge" style="background:#fee2e2;color:#991b1b;">Delete #${a.num}</span>
+            <code style="font-size:0.7rem;color:var(--muted);">${escHtml(a.synonym)}</code>
+          </div>
+          <strong style="font-size:0.9rem;">${escHtml(a.title)}</strong>
+          <p style="font-size:0.78rem;color:var(--muted);flex:1;">${escHtml(a.description)}</p>
+          <button class="btn qd-open" type="button" data-did="${escHtml(a.id)}" style="background:#fef2f2;color:#991b1b;border:1px solid #fecaca;justify-content:center;">Delete Record…</button>
+        </div>
+      `).join("");
+      grid.querySelectorAll(".qd-open").forEach(b => { b.onclick = () => openDeleteModal(b.dataset.did); });
+    }
+
+    function openDeleteModal(did) {
+      const a = deleteMeta.actions.find(x => x.id === did);
+      if (!a) return;
+      const opts = deleteMeta.options[a.source] || [];
+      document.getElementById("qu-modal-meta").textContent = `Delete #${a.num} · ${a.synonym}`;
+      document.getElementById("qu-modal-title").textContent = a.title;
+      document.getElementById("qu-modal-desc").textContent = a.description;
+      const errEl = document.getElementById("qu-modal-err");
+      errEl.style.display = "none";
+      const form = document.getElementById("qu-form");
+      form.innerHTML = `<div style="margin-bottom:10px;"><label style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:4px;">Select record to delete</label>
+        <select name="target_id" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;">${opts.length ? opts.map(o => `<option value="${escHtml(o.id)}">${escHtml(o.label)}</option>`).join("") : '<option value="">(No rows)</option>'}</select></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+          <button type="button" class="btn btn-outline" id="qu-cancel">Cancel</button>
+          <button type="submit" class="btn" style="background:#b91c1c;color:#fff;">Confirm DELETE</button>
+        </div>`;
+      document.getElementById("qu-cancel").onclick = () => { document.getElementById("qu-modal").style.display = "none"; };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        errEl.style.display = "none";
+        if (!confirm(`Permanently DELETE selected row from ${a.synonym}?`)) return;
+        const target_id = new FormData(form).get("target_id");
+        try {
+          const res = await fetch(`/api/quick-deletes/${encodeURIComponent(a.id)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ target_id }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Delete failed");
+          document.getElementById("qu-modal").style.display = "none";
+          document.getElementById("qu-result").style.display = "block";
+          document.getElementById("qu-res-title").textContent = `Delete #${a.num} ${data.action} (${data.synonym})`;
+          document.getElementById("qu-res-badge").textContent = `${data.rows_changed} row deleted`;
+          document.getElementById("qu-calc").textContent = data.calculation;
+          document.getElementById("qu-before").innerHTML = renderQuTable(data.before);
+          document.getElementById("qu-after").innerHTML = renderQuTable(data.after);
+          showSqlPanel(`Delete #${a.num}: ${data.action}`, data.sql);
+          loadQuickUpdates();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = "block";
+        }
+      };
+      document.getElementById("qu-modal").style.display = "flex";
     }
 
     function openQuickModal(qid) {

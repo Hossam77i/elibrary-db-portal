@@ -266,3 +266,19 @@ GROUP BY inc.Incident_ID, inc.Incident_Code, inc.Title, inc.Severity,
 -- SET Status = 'Closed', Resolved_At = NOW()
 -- WHERE Incident_ID = ? AND Status = 'Open';
 -- COMMIT;
+
+-- =============================================================================
+-- PART 4: SIMPLE DELETE SYNONYMS & STATEMENTS (6 leaf tables, no child FKs)
+-- =============================================================================
+CREATE OR REPLACE VIEW syn_bookmark AS SELECT * FROM BOOKMARK;
+CREATE OR REPLACE VIEW syn_favorite AS SELECT * FROM Favorite;
+CREATE OR REPLACE VIEW syn_notification AS SELECT * FROM NOTIFICATION;
+CREATE OR REPLACE VIEW syn_search_query AS SELECT * FROM SEARCH_QUERY;
+CREATE OR REPLACE VIEW syn_resource_tag AS SELECT * FROM Resource_Tag;
+
+-- D1: DELETE FROM syn_bookmark WHERE Bookmark_ID = ?;
+-- D2: DELETE FROM syn_favorite WHERE User_ID = ? AND Resource_ID = ?;
+-- D3: DELETE FROM syn_notification WHERE Notification_ID = ?;
+-- D4: DELETE FROM syn_search_query WHERE Query_ID = ?;
+-- D5: DELETE FROM syn_resource_tag WHERE Resource_ID = ? AND Tag_ID = ?;
+-- D6: DELETE FROM syn_seat_assignment WHERE Seat_Assignment_ID = ?;

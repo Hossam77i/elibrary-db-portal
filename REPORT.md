@@ -1335,3 +1335,8 @@ ORDER BY Total_Hours DESC, Analyst_Name;
 - **Controls:** Dropdown (`table-select`) + **`View Report`** button
 - **Endpoint:** `GET /api/table/<table_name>?limit=50` *(validated against `information_schema.tables`)*
 - **Security Note:** Blocked for `USER` tier (`403`). `Password_Hash` values are masked.
+
+## 6. Quick Updates (10) & Quick Deletes (6)
+
+- **Quick Updates (`quick_updates.py`, `db/updates.sql`):** 10 role-gated transactional `UPDATE` actions using `syn_*` alias views and 9 `v_*` reporting views (`v_invoice_balance`, `v_invoice_discount`, `v_subscription_days_left`, `v_seats_available`, `v_plan_prices`, `v_session_length`, `v_resource_rating`, `v_takedown_age`, `v_incident_summary`).
+- **Quick Deletes (`quick_deletes.py`, `db/updates.sql`):** 6 simple leaf-table `DELETE` actions inside transactions (`syn_bookmark`, `syn_favorite`, `syn_notification`, `syn_search_query`, `syn_resource_tag`, `syn_seat_assignment`) with confirmation prompts, RBAC gating, and BEFORE/AFTER row counts.

@@ -1,16 +1,22 @@
 # E-Library Database Portal
 
-A role-based **Flask + PyMySQL + MariaDB** web portal for the normalized **E-Library (3NF)** database covering **115 relations (R1–R115)** with **20 sample rows per table** (**2,300 rows total**).
+- A role-based **Flask + PyMySQL + MariaDB** web portal for the normalized **E-Library (3NF)** database covering **116 tables** (post-migration, **2,322 rows**, **155 foreign keys**), **9 reporting views (`v_*`)**, and **22 synonym alias views (`syn_*`)**.
 
 ## Features
 - **SQL-Based Authentication** using `USER.Email` and `USER.Password_Hash` (`SHA2(..., 256)`)
 - **Role-Based Access Control (RBAC)** enforced both in the UI and server-side (`ADMIN`, `SECURITY`, `STAFF`, `USER`)
 - **54 Pre-built Report Buttons** grouped by category — each item has **two buttons**:
   - `▶ <Report Name>` executes the SQL live on MariaDB and renders a report
-  - `SQL` displays that report's exact SQL in the pinned **bottom-right SQL viewer**
+  - `SQL` displays that report's exact SQL in the pinned **bottom-right SQL viewer** *(hidden until clicked)*
+- **Quick Updates (10 Transactional `UPDATE` Actions)** using `syn_*` alias views and live BEFORE / AFTER `v_*` view comparisons
+- **Quick Deletes (6 Simple Leaf-Table `DELETE` Actions)** inside transactions with confirmation prompts and BEFORE / AFTER row counts
 - **Printable Reports & CSV Export**
 - **Role-Filtered Table Browser** (masks `Password_Hash` automatically)
-- Full documentation of every button and SQL query in [REPORT.md](REPORT.md)
+- Full documentation in [REPORT.md](REPORT.md), [REQUIREMENTS.md](REQUIREMENTS.md), and the 3 generated PDF reports
+
+## Views & Synonyms (`db/updates.sql`)
+- **Reporting Views (9):** `v_invoice_balance`, `v_invoice_discount`, `v_subscription_days_left`, `v_seats_available`, `v_plan_prices`, `v_session_length`, `v_resource_rating`, `v_takedown_age`, `v_incident_summary`
+- **Synonym Alias Views (22):** `syn_invoice`, `syn_payment`, `syn_promo_code`, `syn_redeems`, `syn_subscription`, `syn_subscription_plan`, `syn_plan_type`, `syn_seat_assignment`, `syn_reading_session`, `syn_review`, `syn_moderation_action`, `syn_resource`, `syn_takedown_request`, `syn_incident`, `syn_incident_vulnerability`, `syn_vulnerability`, `syn_user`, `syn_bookmark`, `syn_favorite`, `syn_notification`, `syn_search_query`, `syn_resource_tag`
 
 ## Files
 | File | Description |

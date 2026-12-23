@@ -1417,7 +1417,9 @@ def browse_table(table_name):
 
 
 from quick_updates import quick_bp
+from quick_deletes import delete_bp
 app.register_blueprint(quick_bp)
+app.register_blueprint(delete_bp)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
