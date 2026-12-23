@@ -466,6 +466,24 @@
           <span class="badge" id="qd-count" style="background:#fee2e2;color:#991b1b;">0 actions</span>
         </div>
         <div id="qd-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;"></div>
+        <div id="qd-any-panel" style="display:none;margin-top:12px;border:1px solid #fecaca;border-radius:10px;padding:14px;background:#fffafa;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:0.9rem;">Delete from Any Table (All Accessible Tables)</strong>
+            <span class="badge" id="qd-any-count" style="background:#fee2e2;color:#991b1b;">0 tables</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+            <div style="flex:1;min-width:190px;">
+              <label style="display:block;font-size:0.74rem;font-weight:600;margin-bottom:4px;">Table</label>
+              <select id="qd-any-table" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:#fff;"></select>
+            </div>
+            <div style="flex:2;min-width:240px;">
+              <label style="display:block;font-size:0.74rem;font-weight:600;margin-bottom:4px;">Row to Delete</label>
+              <select id="qd-any-row" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:#fff;"></select>
+            </div>
+            <button class="btn" id="qd-any-btn" type="button" style="background:#b91c1c;color:#fff;">Delete Row</button>
+          </div>
+          <div id="qd-any-err" class="error-msg" style="display:none;margin-top:8px;"></div>
+        </div>
       </div>
 
       <div id="qu-result" style="display:none;border-top:1px solid var(--border);padding-top:14px;">
@@ -860,6 +878,59 @@
         </div>
       `).join("");
       grid.querySelectorAll(".qd-open").forEach(b => { b.onclick = () => openDeleteModal(b.dataset.did); });
+
+      const anyPanel = document.getElementById("qd-any-panel");
+      const tbls = deleteMeta.all_tables || [];
+      if (tbls.length) {
+        anyPanel.style.display = "block";
+        document.getElementById("qd-any-count").textContent = `${tbls.length} tables`;
+        const tSel = document.getElementById("qd-any-table");
+        const rSel = document.getElementById("qd-any-row");
+        const eBox = document.getElementById("qd-any-err");
+        tSel.innerHTML = tbls.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join("");
+        let currentRows = [];
+        async function loadAnyRows() {
+          eBox.style.display = "none";
+          const res = await fetch(`/api/quick-deletes/table/${encodeURIComponent(tSel.value)}/rows`);
+          const d = await res.json();
+          currentRows = d.rows || [];
+          rSel.innerHTML = currentRows.length
+            ? currentRows.map((r, i) => `<option value="${i}">${escHtml(r.label)}</option>`).join("")
+            : '<option value="">(Table is empty)</option>';
+        }
+        tSel.onchange = loadAnyRows;
+        document.getElementById("qd-any-btn").onclick = async () => {
+          eBox.style.display = "none";
+          const idx = rSel.value;
+          if (idx === "" || !currentRows[idx]) return;
+          const tbl = tSel.value;
+          const item = currentRows[idx];
+          if (!confirm(`Permanently DELETE from \`${tbl}\`:\n${item.label}?`)) return;
+          try {
+            const res = await fetch(`/api/quick-deletes/table/${encodeURIComponent(tbl)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pk: item.pk }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Delete failed");
+            document.getElementById("qu-result").style.display = "block";
+            document.getElementById("qu-res-title").textContent = data.action;
+            document.getElementById("qu-res-badge").textContent = `${data.rows_changed} row deleted`;
+            document.getElementById("qu-calc").textContent = data.calculation;
+            document.getElementById("qu-before").innerHTML = renderQuTable(data.before);
+            document.getElementById("qu-after").innerHTML = renderQuTable(data.after);
+            showSqlPanel(`DELETE FROM ${tbl}`, data.sql);
+            loadAnyRows();
+          } catch (err) {
+            eBox.textContent = err.message;
+            eBox.style.display = "block";
+          }
+        };
+        loadAnyRows();
+      } else {
+        anyPanel.style.display = "none";
+      }
     }
 
     function openDeleteModal(did) {

@@ -1,4 +1,4 @@
-"""Quick Updates blueprint — 10 transactional UPDATE actions using syn_* & v_* views."""
+"""Quick Updates blueprint — 10 simple single-table UPDATE actions inside transactions."""
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -14,9 +14,9 @@ ACTIONS_META = [
         "num": 1,
         "title": "Mark Invoice as PAID",
         "view": "v_invoice_balance",
-        "synonyms": ["syn_payment", "syn_invoice"],
+        "synonyms": ["PAYMENT"],
         "roles": ["STAFF", "ADMIN"],
-        "description": "Marks pending payment(s) for an invoice as Paid using syn_payment.",
+        "description": "Marks pending payment(s) for an invoice as Paid.",
         "fields": [
             {"name": "invoice_id", "label": "Invoice", "type": "select", "source": "unpaid_invoices"},
         ],
@@ -26,9 +26,9 @@ ACTIONS_META = [
         "num": 2,
         "title": "Apply Promo Code to Invoice",
         "view": "v_invoice_discount",
-        "synonyms": ["syn_invoice", "syn_redeems", "syn_promo_code"],
+        "synonyms": ["INVOICE", "REDEEMS"],
         "roles": ["STAFF", "ADMIN"],
-        "description": "Applies a promo code discount to an invoice total and links it in syn_redeems (derived Times_Used updates automatically).",
+        "description": "Reduces invoice Total_Amount by the promo discount and links Promo_ID in REDEEMS.",
         "fields": [
             {"name": "invoice_id", "label": "Invoice", "type": "select", "source": "all_invoices"},
             {"name": "promo_id", "label": "Promo Code", "type": "select", "source": "promos"},
@@ -39,7 +39,7 @@ ACTIONS_META = [
         "num": 3,
         "title": "Renew Subscription",
         "view": "v_subscription_days_left",
-        "synonyms": ["syn_subscription", "syn_subscription_plan"],
+        "synonyms": ["SUBSCRIPTION"],
         "roles": ["STAFF", "ADMIN"],
         "description": "Moves End_Date forward by the plan's Duration_Days and clears Cancelled_At.",
         "fields": [
@@ -51,9 +51,9 @@ ACTIONS_META = [
         "num": 4,
         "title": "Cancel Subscription & Release Seats",
         "view": "v_seats_available",
-        "synonyms": ["syn_subscription", "syn_seat_assignment"],
+        "synonyms": ["SUBSCRIPTION", "Seat_Assignment"],
         "roles": ["STAFF", "ADMIN"],
-        "description": "Sets Cancelled_At = NOW(), Auto_Renew = 0, and releases all active seats (Released_At = NOW()).",
+        "description": "Sets Cancelled_At = NOW(), Auto_Renew = 0, and releases all active seats.",
         "fields": [
             {"name": "subscription_id", "label": "Active Subscription", "type": "select", "source": "active_subscriptions"},
         ],
@@ -63,9 +63,9 @@ ACTIONS_META = [
         "num": 5,
         "title": "Reassign Seat to Another User",
         "view": "v_seats_available",
-        "synonyms": ["syn_seat_assignment", "syn_user"],
+        "synonyms": ["Seat_Assignment"],
         "roles": ["STAFF", "ADMIN"],
-        "description": "Reassigns an active seat assignment to another user after checking seat availability.",
+        "description": "Reassigns an active seat assignment to another user.",
         "fields": [
             {"name": "seat_assignment_id", "label": "Active Seat", "type": "select", "source": "active_seats"},
             {"name": "user_id", "label": "New User", "type": "select", "source": "users"},
@@ -76,9 +76,9 @@ ACTIONS_META = [
         "num": 6,
         "title": "Raise / Lower Plan Prices (%)",
         "view": "v_plan_prices",
-        "synonyms": ["syn_subscription_plan"],
+        "synonyms": ["SUBSCRIPTION_PLAN"],
         "roles": ["ADMIN"],
-        "description": "Adjusts subscription plan prices by a percentage (all plans or one Plan_Type).",
+        "description": "Adjusts plan prices by a percentage (all plans or one Plan_Type).",
         "fields": [
             {"name": "percent", "label": "Percent Change (e.g. 10 or -5)", "type": "number", "step": "0.5", "default": "10"},
             {"name": "plan_type", "label": "Plan Type (blank = all)", "type": "select", "source": "plan_types", "optional": True},
@@ -89,12 +89,12 @@ ACTIONS_META = [
         "num": 7,
         "title": "Close Reading Session",
         "view": "v_session_length",
-        "synonyms": ["syn_reading_session"],
+        "synonyms": ["READING_SESSION"],
         "roles": ["USER", "STAFF", "ADMIN"],
-        "description": "Sets End_Time on a reading session and calculates Session_Length_Minutes.",
+        "description": "Sets End_Time = NOW() (or chosen time) on a reading session.",
         "fields": [
             {"name": "session_id", "label": "Reading Session", "type": "select", "source": "sessions"},
-            {"name": "end_time", "label": "End Time (YYYY-MM-DD HH:MM:SS)", "type": "text", "default": ""},
+            {"name": "end_time", "label": "End Time (optional, blank = NOW())", "type": "text", "default": ""},
         ],
     },
     {
@@ -102,9 +102,9 @@ ACTIONS_META = [
         "num": 8,
         "title": "Approve or Reject Review",
         "view": "v_resource_rating",
-        "synonyms": ["syn_moderation_action", "syn_review"],
+        "synonyms": ["MODERATION_ACTION"],
         "roles": ["STAFF", "ADMIN"],
-        "description": "Updates review moderation status (Approve / Reject) and recalculates approved average rating.",
+        "description": "Updates review moderation status and recalculates approved average rating.",
         "fields": [
             {"name": "review_id", "label": "Review", "type": "select", "source": "reviews"},
             {"name": "action_type", "label": "Decision", "type": "select_static", "options": ["Approve", "Reject", "Flag"]},
@@ -116,9 +116,9 @@ ACTIONS_META = [
         "num": 9,
         "title": "Resolve Takedown Request",
         "view": "v_takedown_age",
-        "synonyms": ["syn_takedown_request"],
+        "synonyms": ["TAKEDOWN_REQUEST"],
         "roles": ["SECURITY", "ADMIN"],
-        "description": "Marks an open takedown request Resolved, sets Decided_At = NOW(), and computes Days_Open.",
+        "description": "Sets Request_Status = 'Resolved' and Decided_At = NOW().",
         "fields": [
             {"name": "takedown_id", "label": "Open Takedown Request", "type": "select", "source": "open_takedowns"},
         ],
@@ -128,9 +128,9 @@ ACTIONS_META = [
         "num": 10,
         "title": "Close Security Incident",
         "view": "v_incident_summary",
-        "synonyms": ["syn_incident", "syn_incident_vulnerability", "syn_vulnerability"],
+        "synonyms": ["INCIDENT"],
         "roles": ["SECURITY", "ADMIN"],
-        "description": "Closes an open security incident, sets Resolved_At = NOW(), and shows highest linked CVSS score.",
+        "description": "Sets Status = 'Closed' and Resolved_At = NOW() on an open incident.",
         "fields": [
             {"name": "incident_id", "label": "Open Incident", "type": "select", "source": "open_incidents"},
         ],
@@ -190,7 +190,7 @@ def quick_meta():
             promos = _fetch_all(cur, """
                 SELECT Promo_ID AS id,
                        CONCAT(Code, ' (', Discount_Percent, '% off)') AS label
-                FROM syn_promo_code ORDER BY Promo_ID;""")
+                FROM PROMO_CODE ORDER BY Promo_ID;""")
             subs = _fetch_all(cur, """
                 SELECT Subscription_ID AS id,
                        CONCAT('#', Subscription_ID, ' ', Plan_Name, ' — Ends ', End_Date, ' (', Derived_Status, ')') AS label
@@ -200,13 +200,13 @@ def quick_meta():
                        CONCAT('#', Subscription_ID, ' ', Plan_Name, ' — ', Active_Seats, '/', Max_Seats, ' seats') AS label
                 FROM v_seats_available WHERE Cancelled_At IS NULL ORDER BY Subscription_ID;""")
             active_seats = _fetch_all(cur, """
-                SELECT sa.Seat_Assignment_ID AS id,
-                       CONCAT('Seat #', sa.Seat_Assignment_ID, ' (Sub #', sa.Subscription_ID, ' — User ', sa.User_ID, ')') AS label
-                FROM syn_seat_assignment sa WHERE sa.Released_At IS NULL ORDER BY sa.Seat_Assignment_ID;""")
+                SELECT Seat_Assignment_ID AS id,
+                       CONCAT('Seat #', Seat_Assignment_ID, ' (Sub #', Subscription_ID, ' — User ', User_ID, ')') AS label
+                FROM Seat_Assignment WHERE Released_At IS NULL ORDER BY Seat_Assignment_ID;""")
             users = _fetch_all(cur, """
                 SELECT User_ID AS id, CONCAT('#', User_ID, ' ', First_Name, ' ', Last_Name, ' (', Email, ')') AS label
-                FROM syn_user ORDER BY User_ID;""")
-            ptypes = _fetch_all(cur, "SELECT Plan_Type AS id, CONCAT(Plan_Type, ' (Max ', Max_Seats, ')') AS label FROM syn_plan_type ORDER BY Plan_Type;")
+                FROM USER ORDER BY User_ID;""")
+            ptypes = _fetch_all(cur, "SELECT Plan_Type AS id, CONCAT(Plan_Type, ' (Max ', Max_Seats, ')') AS label FROM PLAN_TYPE ORDER BY Plan_Type;")
 
             if tier == "USER":
                 sessions = _fetch_all(cur, """
@@ -222,9 +222,9 @@ def quick_meta():
             reviews = _fetch_all(cur, """
                 SELECT rv.Review_ID AS id,
                        CONCAT('Review #', rv.Review_ID, ' on ', r.Title, ' (★', rv.Rating, ', ', COALESCE(ma.Action_Type, 'None'), ')') AS label
-                FROM syn_review rv
-                JOIN syn_resource r ON rv.Resource_ID = r.Resource_ID
-                LEFT JOIN syn_moderation_action ma ON rv.Review_ID = ma.Review_ID
+                FROM REVIEW rv
+                JOIN RESOURCE r ON rv.Resource_ID = r.Resource_ID
+                LEFT JOIN MODERATION_ACTION ma ON rv.Review_ID = ma.Review_ID
                 ORDER BY rv.Review_ID;""")
             takedowns = _fetch_all(cur, """
                 SELECT Takedown_ID AS id,
@@ -288,10 +288,9 @@ def run_quick_update(action_id):
                 before_rows = _fetch_all(cur, "SELECT * FROM v_invoice_balance WHERE Invoice_ID = %s;", (inv_id,))
                 if not before_rows:
                     raise ValueError(f"Invoice #{inv_id} not found.")
-                sql_text = """UPDATE syn_payment p
-JOIN syn_invoice i ON p.Invoice_ID = i.Invoice_ID
-SET p.Payment_Status = 'Paid', p.Amount = i.Total_Amount, p.Attempted_At = NOW()
-WHERE p.Invoice_ID = %s AND p.Payment_Status <> 'Paid';"""
+                sql_text = """UPDATE PAYMENT
+SET Payment_Status = 'Paid', Attempted_At = NOW()
+WHERE Invoice_ID = %s AND Payment_Status <> 'Paid';"""
                 cur.execute(sql_text, (inv_id,))
                 rows_changed = cur.rowcount
                 if rows_changed == 0:
@@ -307,7 +306,7 @@ WHERE p.Invoice_ID = %s AND p.Payment_Status <> 'Paid';"""
                 before_rows = _fetch_all(cur, "SELECT * FROM v_invoice_discount WHERE Invoice_ID = %s;", (inv_id,))
                 if not before_rows:
                     raise ValueError(f"Invoice #{inv_id} not found.")
-                promo = _fetch_all(cur, "SELECT Promo_ID, Code, Discount_Percent FROM syn_promo_code WHERE Promo_ID = %s;", (promo_id,))
+                promo = _fetch_all(cur, "SELECT Promo_ID, Code, Discount_Percent FROM PROMO_CODE WHERE Promo_ID = %s;", (promo_id,))
                 if not promo:
                     raise ValueError("Promo code not found.")
                 pct = float(promo[0]["Discount_Percent"])
@@ -315,18 +314,20 @@ WHERE p.Invoice_ID = %s AND p.Payment_Status <> 'Paid';"""
                 sub_id = before_rows[0]["Subscription_ID"]
                 old_total = float(before_rows[0]["Current_Total"])
                 disc_amt = round(old_total * pct / 100.0, 2)
-                sql_text = """UPDATE syn_invoice
-SET Total_Amount = ROUND(Total_Amount - (Total_Amount * %s / 100), 2)
+                sql_text = """UPDATE INVOICE
+SET Total_Amount = Total_Amount - (Total_Amount * %s / 100)
 WHERE Invoice_ID = %s;
--- Also links promo in syn_redeems so derived Times_Used updates:
-UPDATE syn_redeems SET Promo_ID = %s WHERE Subscription_ID = %s;"""
+
+UPDATE REDEEMS
+SET Promo_ID = %s
+WHERE Subscription_ID = %s;"""
                 cur.execute(
-                    "UPDATE syn_invoice SET Total_Amount = ROUND(Total_Amount - (Total_Amount * %s / 100), 2) WHERE Invoice_ID = %s;",
+                    "UPDATE INVOICE SET Total_Amount = Total_Amount - (Total_Amount * %s / 100) WHERE Invoice_ID = %s;",
                     (pct, inv_id),
                 )
                 rows_changed += cur.rowcount
                 cur.execute(
-                    "UPDATE syn_redeems SET Promo_ID = %s WHERE Subscription_ID = %s;",
+                    "UPDATE REDEEMS SET Promo_ID = %s WHERE Subscription_ID = %s;",
                     (promo_id, sub_id),
                 )
                 rows_changed += cur.rowcount
@@ -341,33 +342,34 @@ UPDATE syn_redeems SET Promo_ID = %s WHERE Subscription_ID = %s;"""
                 before_rows = _fetch_all(cur, "SELECT * FROM v_subscription_days_left WHERE Subscription_ID = %s;", (sub_id,))
                 if not before_rows:
                     raise ValueError("Subscription not found.")
-                sql_text = """UPDATE syn_subscription s
-JOIN syn_subscription_plan sp ON s.Plan_ID = sp.Plan_ID
-SET s.End_Date = DATE_ADD(s.End_Date, INTERVAL sp.Duration_Days DAY),
-    s.Cancelled_At = NULL
-WHERE s.Subscription_ID = %s;"""
-                cur.execute(sql_text, (sub_id,))
+                days = int(before_rows[0]["Duration_Days"])
+                sql_text = """UPDATE SUBSCRIPTION
+SET End_Date = DATE_ADD(End_Date, INTERVAL %s DAY),
+    Cancelled_At = NULL
+WHERE Subscription_ID = %s;"""
+                cur.execute(sql_text, (days, sub_id))
                 rows_changed = cur.rowcount
                 if rows_changed == 0:
                     raise ValueError("0 rows changed.")
                 after_rows = _fetch_all(cur, "SELECT * FROM v_subscription_days_left WHERE Subscription_ID = %s;", (sub_id,))
                 b, a = before_rows[0], after_rows[0]
-                calc = f"Days left {b['Days_Left']} + {b['Duration_Days']} days = {a['Days_Left']} days (End_Date {b['End_Date']} → {a['End_Date']})"
+                calc = f"Days left {b['Days_Left']} + {days} days = {a['Days_Left']} days (End_Date {b['End_Date']} → {a['End_Date']})"
 
             elif action_id == "cancel-subscription":
                 sub_id = int(data["subscription_id"])
                 before_rows = _fetch_all(cur, "SELECT * FROM v_seats_available WHERE Subscription_ID = %s;", (sub_id,))
                 if not before_rows:
                     raise ValueError("Subscription not found.")
-                sql_text = """UPDATE syn_subscription
+                sql_text = """UPDATE SUBSCRIPTION
 SET Cancelled_At = NOW(), Auto_Renew = 0
-WHERE Subscription_ID = %s AND Cancelled_At IS NULL;
-UPDATE syn_seat_assignment
+WHERE Subscription_ID = %s;
+
+UPDATE Seat_Assignment
 SET Released_At = NOW()
 WHERE Subscription_ID = %s AND Released_At IS NULL;"""
-                cur.execute("UPDATE syn_subscription SET Cancelled_At = NOW(), Auto_Renew = 0 WHERE Subscription_ID = %s AND Cancelled_At IS NULL;", (sub_id,))
+                cur.execute("UPDATE SUBSCRIPTION SET Cancelled_At = NOW(), Auto_Renew = 0 WHERE Subscription_ID = %s;", (sub_id,))
                 c1 = cur.rowcount
-                cur.execute("UPDATE syn_seat_assignment SET Released_At = NOW() WHERE Subscription_ID = %s AND Released_At IS NULL;", (sub_id,))
+                cur.execute("UPDATE Seat_Assignment SET Released_At = NOW() WHERE Subscription_ID = %s AND Released_At IS NULL;", (sub_id,))
                 c2 = cur.rowcount
                 rows_changed = c1 + c2
                 if c1 == 0:
@@ -379,19 +381,17 @@ WHERE Subscription_ID = %s AND Released_At IS NULL;"""
             elif action_id == "reassign-seat":
                 seat_id = int(data["seat_assignment_id"])
                 new_uid = int(data["user_id"])
-                seat = _fetch_all(cur, "SELECT Seat_Assignment_ID, Subscription_ID, User_ID, Released_At FROM syn_seat_assignment WHERE Seat_Assignment_ID = %s;", (seat_id,))
+                seat = _fetch_all(cur, "SELECT Seat_Assignment_ID, Subscription_ID, User_ID, Released_At FROM Seat_Assignment WHERE Seat_Assignment_ID = %s;", (seat_id,))
                 if not seat or seat[0]["Released_At"] is not None:
                     raise ValueError("Active seat assignment not found.")
                 sub_id = seat[0]["Subscription_ID"]
                 old_uid = seat[0]["User_ID"]
                 before_rows = _fetch_all(cur, "SELECT * FROM v_seats_available WHERE Subscription_ID = %s;", (sub_id,))
-                if before_rows[0]["Max_Seats"] <= 0:
-                    raise ValueError("Subscription has no seats configured.")
                 if before_rows[0]["Available_Seats"] < 0:
                     raise ValueError("Subscription is over its Max_Seats limit — release a seat first.")
-                sql_text = """UPDATE syn_seat_assignment
+                sql_text = """UPDATE Seat_Assignment
 SET User_ID = %s, Assigned_At = NOW()
-WHERE Seat_Assignment_ID = %s AND Released_At IS NULL;"""
+WHERE Seat_Assignment_ID = %s;"""
                 cur.execute(sql_text, (new_uid, seat_id))
                 rows_changed = cur.rowcount
                 if rows_changed == 0 or old_uid == new_uid:
@@ -407,14 +407,15 @@ WHERE Seat_Assignment_ID = %s AND Released_At IS NULL;"""
                     raise ValueError("Percent change must be between -90% and +500%.")
                 if ptype:
                     before_rows = _fetch_all(cur, "SELECT * FROM v_plan_prices WHERE Plan_Type = %s ORDER BY Plan_ID;", (ptype,))
+                    sql_text = """UPDATE SUBSCRIPTION_PLAN
+SET Price = ROUND(Price * (1 + %s / 100), 2)
+WHERE Plan_Type = %s;"""
+                    cur.execute(sql_text, (pct, ptype))
                 else:
                     before_rows = _fetch_all(cur, "SELECT * FROM v_plan_prices ORDER BY Plan_ID;")
-                if not before_rows:
-                    raise ValueError("No matching plans found.")
-                sql_text = """UPDATE syn_subscription_plan
-SET Price = ROUND(Price * (1 + %s / 100), 2)
-WHERE (%s = '' OR Plan_Type = %s);"""
-                cur.execute(sql_text, (pct, ptype, ptype))
+                    sql_text = """UPDATE SUBSCRIPTION_PLAN
+SET Price = ROUND(Price * (1 + %s / 100), 2);"""
+                    cur.execute(sql_text, (pct,))
                 rows_changed = cur.rowcount
                 if rows_changed == 0:
                     raise ValueError("0 rows changed.")
@@ -434,9 +435,17 @@ WHERE (%s = '' OR Plan_Type = %s);"""
                     raise ValueError("Reading session not found.")
                 if u["tier"] == "USER" and before_rows[0]["User_ID"] != u["user_id"]:
                     raise PermissionError("You can only close your own reading sessions.")
-                end_str = (data.get("end_time") or "").strip() or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                sql_text = "UPDATE syn_reading_session SET End_Time = %s WHERE Session_ID = %s;"
-                cur.execute(sql_text, (end_str, sid))
+                end_str = (data.get("end_time") or "").strip()
+                if end_str:
+                    sql_text = """UPDATE READING_SESSION
+SET End_Time = %s
+WHERE Session_ID = %s;"""
+                    cur.execute(sql_text, (end_str, sid))
+                else:
+                    sql_text = """UPDATE READING_SESSION
+SET End_Time = NOW()
+WHERE Session_ID = %s;"""
+                    cur.execute(sql_text, (sid,))
                 rows_changed = cur.rowcount
                 if rows_changed == 0:
                     raise ValueError("0 rows changed — end time matches existing value.")
@@ -450,15 +459,15 @@ WHERE (%s = '' OR Plan_Type = %s);"""
                 reason = (data.get("reason") or "Updated via Quick Updates").strip()[:500]
                 if decision not in ("Approve", "Reject", "Flag"):
                     raise ValueError("Decision must be Approve, Reject, or Flag.")
-                rev = _fetch_all(cur, "SELECT Review_ID, Resource_ID FROM syn_review WHERE Review_ID = %s;", (rev_id,))
+                rev = _fetch_all(cur, "SELECT Review_ID, Resource_ID FROM REVIEW WHERE Review_ID = %s;", (rev_id,))
                 if not rev:
                     raise ValueError("Review not found.")
                 res_id = rev[0]["Resource_ID"]
                 before_rows = _fetch_all(cur, "SELECT * FROM v_resource_rating WHERE Resource_ID = %s;", (res_id,))
-                sql_text = """UPDATE syn_moderation_action
-SET Action_Type = %s, Reason = %s, Action_Time = NOW(), User_ID = %s
+                sql_text = """UPDATE MODERATION_ACTION
+SET Action_Type = %s, Reason = %s, Action_Time = NOW()
 WHERE Review_ID = %s;"""
-                cur.execute(sql_text, (decision, reason, u["user_id"], rev_id))
+                cur.execute(sql_text, (decision, reason, rev_id))
                 rows_changed = cur.rowcount
                 if rows_changed == 0:
                     raise ValueError("0 rows changed — review has no moderation row to update.")
@@ -471,7 +480,7 @@ WHERE Review_ID = %s;"""
                 before_rows = _fetch_all(cur, "SELECT * FROM v_takedown_age WHERE Takedown_ID = %s;", (td_id,))
                 if not before_rows:
                     raise ValueError("Takedown request not found.")
-                sql_text = """UPDATE syn_takedown_request
+                sql_text = """UPDATE TAKEDOWN_REQUEST
 SET Request_Status = 'Resolved', Decided_At = NOW()
 WHERE Takedown_ID = %s AND Request_Status = 'Open';"""
                 cur.execute(sql_text, (td_id,))
@@ -487,7 +496,7 @@ WHERE Takedown_ID = %s AND Request_Status = 'Open';"""
                 before_rows = _fetch_all(cur, "SELECT * FROM v_incident_summary WHERE Incident_ID = %s;", (inc_id,))
                 if not before_rows:
                     raise ValueError("Incident not found.")
-                sql_text = """UPDATE syn_incident
+                sql_text = """UPDATE INCIDENT
 SET Status = 'Closed', Resolved_At = NOW()
 WHERE Incident_ID = %s AND Status = 'Open';"""
                 cur.execute(sql_text, (inc_id,))

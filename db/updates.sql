@@ -183,89 +183,68 @@ GROUP BY inc.Incident_ID, inc.Incident_Code, inc.Title, inc.Severity,
          inc.Status, inc.Detected_At, inc.Resolved_At;
 
 -- =============================================================================
--- PART 3: THE 10 PARAMETERIZED UPDATE STATEMENTS (Reference — executed in app.py
---         inside START TRANSACTION ... COMMIT / ROLLBACK with bound parameters)
+-- PART 3: THE 10 SIMPLIFIED UPDATE STATEMENTS (Single-table format)
+--         Executed in quick_updates.py inside START TRANSACTION ... COMMIT / ROLLBACK
 -- =============================================================================
 
 -- Action 1: Mark invoice as PAID
--- (Updates syn_payment because INVOICE derives Invoice_Status from PAYMENT.)
--- START TRANSACTION;
--- UPDATE syn_payment p
--- JOIN syn_invoice i ON p.Invoice_ID = i.Invoice_ID
--- SET p.Payment_Status = 'Paid', p.Amount = i.Total_Amount, p.Attempted_At = NOW()
--- WHERE p.Invoice_ID = ? AND p.Payment_Status <> 'Paid';
--- COMMIT;
+-- UPDATE PAYMENT
+-- SET Payment_Status = 'Paid', Attempted_At = NOW()
+-- WHERE Invoice_ID = ? AND Payment_Status <> 'Paid';
 
 -- Action 2: Apply a promo code to an invoice
--- (Discount applied to syn_invoice.Total_Amount; promo linked in syn_redeems so
---  derived Times_Used increments automatically.)
--- START TRANSACTION;
--- UPDATE syn_invoice
--- SET Total_Amount = ROUND(Total_Amount - (Total_Amount * ? / 100), 2)
+-- UPDATE INVOICE
+-- SET Total_Amount = Total_Amount - (Total_Amount * ? / 100)
 -- WHERE Invoice_ID = ?;
--- UPDATE syn_redeems SET Promo_ID = ? WHERE Subscription_ID = ?;
--- COMMIT;
+--
+-- UPDATE REDEEMS
+-- SET Promo_ID = ?
+-- WHERE Subscription_ID = ?;
 
 -- Action 3: Renew a subscription
--- START TRANSACTION;
--- UPDATE syn_subscription s
--- JOIN syn_subscription_plan sp ON s.Plan_ID = sp.Plan_ID
--- SET s.End_Date = DATE_ADD(s.End_Date, INTERVAL sp.Duration_Days DAY),
---     s.Cancelled_At = NULL
--- WHERE s.Subscription_ID = ?;
--- COMMIT;
+-- UPDATE SUBSCRIPTION
+-- SET End_Date = DATE_ADD(End_Date, INTERVAL ? DAY),
+--     Cancelled_At = NULL
+-- WHERE Subscription_ID = ?;
 
 -- Action 4: Cancel a subscription & release all active seats
--- START TRANSACTION;
--- UPDATE syn_subscription
+-- UPDATE SUBSCRIPTION
 -- SET Cancelled_At = NOW(), Auto_Renew = 0
--- WHERE Subscription_ID = ? AND Cancelled_At IS NULL;
--- UPDATE syn_seat_assignment
+-- WHERE Subscription_ID = ?;
+--
+-- UPDATE Seat_Assignment
 -- SET Released_At = NOW()
 -- WHERE Subscription_ID = ? AND Released_At IS NULL;
--- COMMIT;
 
--- Action 5: Reassign a seat to another user (verify Available_Seats >= 0 / free seat rule)
--- START TRANSACTION;
--- UPDATE syn_seat_assignment
+-- Action 5: Reassign a seat to another user
+-- UPDATE Seat_Assignment
 -- SET User_ID = ?, Assigned_At = NOW()
--- WHERE Seat_Assignment_ID = ? AND Released_At IS NULL;
--- COMMIT;
+-- WHERE Seat_Assignment_ID = ?;
 
--- Action 6: Raise or lower plan prices by percentage (optional single Plan_Type)
--- START TRANSACTION;
--- UPDATE syn_subscription_plan
+-- Action 6: Raise or lower plan prices by percentage
+-- UPDATE SUBSCRIPTION_PLAN
 -- SET Price = ROUND(Price * (1 + ? / 100), 2)
--- WHERE (? = '' OR Plan_Type = ?);
--- COMMIT;
+-- WHERE Plan_Type = ?;   -- omit WHERE to update all plans
 
 -- Action 7: Close a reading session
--- START TRANSACTION;
--- UPDATE syn_reading_session
--- SET End_Time = ?
+-- UPDATE READING_SESSION
+-- SET End_Time = NOW()
 -- WHERE Session_ID = ?;
--- COMMIT;
 
--- Action 8: Approve or reject a review (stored in MODERATION_ACTION.Action_Type)
--- START TRANSACTION;
--- UPDATE syn_moderation_action
--- SET Action_Type = ?, Reason = ?, Action_Time = NOW(), User_ID = ?
+-- Action 8: Approve or reject a review
+-- UPDATE MODERATION_ACTION
+-- SET Action_Type = ?, Reason = ?, Action_Time = NOW()
 -- WHERE Review_ID = ?;
--- COMMIT;
 
 -- Action 9: Resolve a takedown request
--- START TRANSACTION;
--- UPDATE syn_takedown_request
+-- UPDATE TAKEDOWN_REQUEST
 -- SET Request_Status = 'Resolved', Decided_At = NOW()
 -- WHERE Takedown_ID = ? AND Request_Status = 'Open';
--- COMMIT;
 
 -- Action 10: Close a security incident
--- START TRANSACTION;
--- UPDATE syn_incident
+-- UPDATE INCIDENT
 -- SET Status = 'Closed', Resolved_At = NOW()
 -- WHERE Incident_ID = ? AND Status = 'Open';
--- COMMIT;
 
 -- =============================================================================
 -- PART 4: SIMPLE DELETE SYNONYMS & STATEMENTS (6 leaf tables, no child FKs)
